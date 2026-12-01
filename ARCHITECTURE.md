@@ -191,3 +191,15 @@ The brief lists a *Desktop Application* (administration) and a *Management Dashb
 | OIDC readiness | Identity is behind `services/auth.py`; an OIDC login can later issue the same internal tokens. Not built (approved scope) |
 | New dependencies | Backend: `argon2-cffi`, `pyjwt`. Web: `react-router`, `@mantine/form`, `@mantine/notifications`. Mobile: `http`, `flutter_secure_storage` |
 | Android | `INTERNET` permission added to the main manifest (the template grants it only in debug). Cleartext HTTP allowed **only in debug builds** (dev stack at `http://10.0.2.2:8080`) |
+
+### Phase 3 (2026-12-01): Fleet master data
+
+| Topic | As built |
+|---|---|
+| Modules | `services/fleet.py` (vehicles, assignments, drivers, scoping), `services/reference.py` (departments, areas, stations, fuel prices), `services/imports.py` (CSV); routers `vehicles`, `drivers`, `org`, `imports` |
+| Who edits what | Fleet administrators: vehicles, drivers, assignments (own department), stations and fuel prices (global). Departments/areas: fleet and system administrators. System administrators do **not** edit fleet data (§6). New permissions `org:manage`, `fleet:read`, `fleet:manage` |
+| Plates | `core/plates.py`: NFKC, Arabic-Indic/Persian digits → ASCII, alef/yeh/teh-marbuta variants unified, separators and bidi marks removed, letters-then-digits canonical form (`ا ب ج 1234`). Stored canonical in `vehicles.plate_no` (unique), so differently typed duplicates collide. Search normalises the query the same way |
+| Assignments | Assigning a vehicle that already has a driver closes the current period at the new start (handover); history is never rewritten. Back-dated starts are allowed but cannot overlap (DB exclusion constraint → `assignment_overlap`). Driver must be active and in the vehicle's department; vehicle must be active; no future starts. A vehicle with a current driver cannot be retired or moved |
+| Fuel prices | Adding a price closes the open one on the same date; a new price must start after the current one (past periods are never rewritten, because they drive validation of past transactions in Phase 4) |
+| CSV import | Raw request body (`text/csv`), no multipart dependency. UTF-8 (± BOM), UTF-16 with BOM, Windows-1256; `,` `;` or tab. Each row runs through the same service functions in its own SAVEPOINT; the file runs in an outer SAVEPOINT that is rolled back for a dry run or on any error (all-or-nothing, dry run = real run). Drivers are created **without a password**. Limits: 2 MB, 2000 rows. See `docs/IMPORT_GUIDE.md` |
+| Web | Vehicles (list, form, detail drawer with assignment timeline and handover), Drivers (licence state, history), Reference data (tabs), Import wizard. Times entered in Cairo time regardless of the PC timezone (`cairoLocalToIso`, DST-tested) |

@@ -34,14 +34,24 @@ def _hash(password: str) -> str:
 
 
 def department(db: Session, **kw: Any) -> Department:
-    obj = Department(code=f"D-{_suffix()}", name_ar="إدارة", name_en="Dept", **kw)
+    fields: dict[str, Any] = {
+        "code": f"D-{_suffix()}".upper(),
+        "name_ar": "إدارة",
+        "name_en": "Dept",
+    }
+    obj = Department(**(fields | kw))
     db.add(obj)
     db.flush()
     return obj
 
 
 def area(db: Session, **kw: Any) -> OperationalArea:
-    obj = OperationalArea(code=f"A-{_suffix()}", name_ar="منطقة", name_en="Area", **kw)
+    fields: dict[str, Any] = {
+        "code": f"A-{_suffix()}".upper(),
+        "name_ar": "منطقة",
+        "name_en": "Area",
+    }
+    obj = OperationalArea(**(fields | kw))
     db.add(obj)
     db.flush()
     return obj

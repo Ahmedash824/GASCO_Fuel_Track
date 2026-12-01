@@ -141,3 +141,40 @@
 - `docs/screenshots/phase2/` was captured with `mcr.microsoft.com/playwright/python:v1.55.0-noble` on the compose network (`http://web`), using demo data only.
 
 **Status:** Phase 2 complete; awaiting approval for Phase 3. Phase 2 is **not committed** (awaiting instruction).
+## 2026-12-01: Phase 3: Fleet Master Data
+
+**Approval:** "commit phase 2 then proceed to phase 3". Phase 2 committed as `3203265`.
+
+**Built**
+- Backend:
+  - `core/plates.py`;
+  - permissions `org:manage`, `fleet:read`, `fleet:manage`;
+  - services `fleet`, `reference`, `imports`;
+  - routers `vehicles`, `drivers`, `imports`, extended `org`;
+  - migration `0003_fleet_master_data`;
+  - `create_user` accepts no password (import);
+  - seed normalises plates.
+- Web:
+  - Vehicles page with form and drawer (timeline, assign/handover/end);
+  - Drivers page (licence states, history);
+  - Reference data page (departments, areas, stations, fuel prices);
+  - Import wizard;
+  - Cairo-time helpers;
+  - shared `useLoad` / `useOrgUnits` hooks.
+- Docs: `docs/IMPORT_GUIDE.md`, `docs/templates/` (templates and fake examples), updated `docs/PERMISSIONS.md`.
+
+**Decisions (inside approved scope; listed in the report):**
+- System administrators do not edit fleet data (ARCHITECTURE §6).
+- Imported drivers have no password.
+- Imports are all-or-nothing.
+- A vehicle must be released before it is retired or moved.
+- Fuel prices cannot be back-dated over the current price.
+
+**Bugs found and fixed:** see TESTING_REPORT.md Phase 3 (6 items).
+
+**Notes**
+- Alembic naming conventions: CHECK constraints take the *short* name, UNIQUE constraints the *full* name. The constraint-name test catches both mistakes.
+- Mantine `Select` options are "hidden" during the open transition in jsdom, so tests use `findByRole('option', { hidden: true })`.
+- Windows `curl.exe` from Git Bash mangles Arabic-Indic digits in arguments; use a Python client for such API checks.
+
+**Status:** Phase 3 complete; awaiting approval for Phase 4. Not committed.

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
+from app.core.plates import normalise_plate
 from app.core.security import hash_password
 from app.models import (
     Department,
@@ -129,7 +130,7 @@ def seed(db: Session) -> None:
             get_or_create(
                 db,
                 Vehicle,
-                {"plate_no": plate},
+                {"plate_no": normalise_plate(plate)},
                 make=make,
                 model=model,
                 model_year=year,

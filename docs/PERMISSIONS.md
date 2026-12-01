@@ -1,11 +1,11 @@
 # Permission Matrix
 
-Source of truth: `backend/app/core/permissions.py` (role → permissions) and
-`backend/app/services/users.py` (data scoping and "who may manage whom").
-`backend/tests/test_permission_matrix.py` checks **every role against every endpoint** and
-fails the build if an endpoint is added without being listed there.
+Source of truth: `backend/app/core/permissions.py` (role → permissions),
+`backend/app/services/users.py` and `backend/app/services/fleet.py` (data scoping and
+"who may change what"). `backend/tests/test_permission_matrix.py` checks **every role
+against every endpoint** and fails the build if an endpoint is added without being listed.
 
-Status: Phase 2 (2026-12-01). Later phases add rows (vehicles, transactions, reports, ...).
+Status: Phase 3 (2026-12-01). Later phases add rows (transactions, reports, ...).
 
 ## 1. Roles
 
@@ -16,7 +16,7 @@ Status: Phase 2 (2026-12-01). Later phases add rows (vehicles, transactions, rep
 | Fleet administrator | `fleet_admin` | Manages fleet master data and driver accounts in their department |
 | Manager | `manager` | Read-only dashboards and reports for their department |
 | Auditor | `auditor` | Read-only access to everything, including the audit log |
-| System administrator | `sys_admin` | Users, roles, system settings |
+| System administrator | `sys_admin` | Users, roles, organisation structure, system settings. **No fleet data edits** (§6: "no business data edits by default") |
 
 ## 2. Permissions per role
 
@@ -25,62 +25,71 @@ Status: Phase 2 (2026-12-01). Later phases add rows (vehicles, transactions, rep
 | `users:read` | | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `users:manage` | | | ✅ ¹ | | | ✅ |
 | `devices:manage` | | | ✅ ¹ | | | ✅ |
-| `org:read` (department/area lists) | | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `org:read` (departments, areas) | | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `org:manage` (departments, areas) | | | ✅ | | | ✅ |
+| `fleet:read` (vehicles, drivers, assignments, stations, prices) | | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `fleet:manage` (same + CSV import) | | | ✅ ² | | | |
 
-¹ Fleet administrators may manage **driver accounts in their own department only**. They cannot
-create, edit or promote any other role, or move a driver to another department.
+¹ Driver accounts in their own department only.
+² Vehicles, drivers and assignments in their own department only; stations and fuel prices are global.
 
-## 3. Data scoping (which users each role can see)
+Driver endpoints (own vehicle, own transactions) arrive with the mobile flows in Phase 5.
 
-| Role | Sees |
-|---|---|
-| sys_admin, auditor | All users |
-| fleet_admin, manager | Users whose `department_id` equals their own |
-| supervisor | Users whose `area_id` equals their own |
-| driver | Nobody (only themselves via `/auth/me`) |
+## 3. Data scoping
 
-- Staff without the required department/area see **nobody** (fail closed), not everybody.
-- A user outside the caller's scope is answered with **404**, not 403, so its existence is not revealed.
+| Role | Users and drivers | Vehicles |
+|---|---|---|
+| sys_admin, auditor | All | All |
+| fleet_admin, manager | Own department | Own department |
+| supervisor | Own operational area | Own operational area |
+| driver | Nobody (only `/auth/me`) | — (Phase 5) |
+
+- Staff without the required department/area see **nobody / nothing** (fail closed).
+- Out-of-scope records are answered with **404**, not 403, so their existence is not revealed.
 
 ## 4. Endpoint matrix
 
-✅ allowed · ❌ 403 Forbidden · all endpoints return 401 without a valid access token unless marked *public*.
+✅ allowed · ❌ 403 · all endpoints return 401 without a valid access token unless marked *public*.
 
 | Endpoint | driver | supervisor | fleet_admin | manager | auditor | sys_admin |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
 | `GET /health` (*public*) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `POST /auth/login` (*public*) | ✅ ² | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `POST /auth/refresh` (*public*, needs refresh token) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `POST /auth/logout` (*public*, needs refresh token) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `GET /auth/me` ³ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `POST /auth/change-password` ³ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `GET /users` | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `GET /users/{id}` | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `GET /users/{id}/devices` | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `POST /users` | ❌ | ❌ | ✅ ¹ | ❌ | ❌ | ✅ |
-| `PATCH /users/{id}` | ❌ | ❌ | ✅ ¹ | ❌ | ❌ | ✅ |
-| `POST /users/{id}/reset-password` | ❌ | ❌ | ✅ ¹ | ❌ | ❌ | ✅ |
-| `POST /users/{id}/lock` | ❌ | ❌ | ✅ ¹ | ❌ | ❌ | ✅ |
-| `POST /users/{id}/unlock` | ❌ | ❌ | ✅ ¹ | ❌ | ❌ | ✅ |
+| `POST /auth/login`, `/auth/refresh`, `/auth/logout` (*public*) | ✅ ³ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `GET /auth/me`, `POST /auth/change-password` ⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `GET /users`, `/users/{id}`, `/users/{id}/devices` | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `POST /users`, `PATCH /users/{id}`, `POST /users/{id}/reset-password`, `/lock`, `/unlock` | ❌ | ❌ | ✅ ¹ | ❌ | ❌ | ✅ |
 | `POST /devices/{id}/revoke` | ❌ | ❌ | ✅ ¹ | ❌ | ❌ | ✅ |
 | `GET /departments`, `GET /areas` | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `POST /departments`, `PATCH /departments/{id}`, `POST /areas`, `PATCH /areas/{id}` | ❌ | ❌ | ✅ | ❌ | ❌ | ✅ |
+| `GET /vehicles`, `/vehicles/{id}`, `/vehicles/{id}/assignments` | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `POST /vehicles`, `PATCH /vehicles/{id}` | ❌ | ❌ | ✅ ² | ❌ | ❌ | ❌ |
+| `POST /vehicles/{id}/assignments`, `POST /assignments/{id}/end` | ❌ | ❌ | ✅ ² | ❌ | ❌ | ❌ |
+| `GET /drivers`, `/drivers/{id}`, `/drivers/{id}/assignments` | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `PATCH /drivers/{id}` (licence) | ❌ | ❌ | ✅ ² | ❌ | ❌ | ❌ |
+| `GET /stations`, `GET /fuel-prices` | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `POST /stations`, `PATCH /stations/{id}`, `POST /fuel-prices` | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| `GET /imports/{kind}/template`, `POST /imports/{kind}` | ❌ | ❌ | ✅ ² | ❌ | ❌ | ❌ |
 
-² Drivers must send a `device` (mobile app). Web sign-in by a driver is refused with `device_required`.
-³ Also allowed while a forced password change is pending. Every other endpoint answers
-`403 password_change_required` until the password has been changed.
+³ Drivers must send a `device` (mobile app); web sign-in by a driver is refused with `device_required`.
+⁴ Also allowed while a forced password change is pending; every other endpoint answers
+`403 password_change_required` until then.
 
-## 5. Safety rails (enforced in the service layer)
+## 5. Safety rails (service layer)
 
 | Rule | Error code |
 |---|---|
-| You cannot lock, deactivate or change the role of your own account | `cannot_modify_self` |
+| No locking, deactivating or changing the role of your own account | `cannot_modify_self` |
 | The last active system administrator cannot be locked, deactivated or demoted | `last_admin` |
-| Administrators reset other users' passwords; your own goes through change-password | `use_change_password` |
-| Locking requires a reason (kept in the audit log) | 422 |
-| Role, department or area changes, deactivation, lock and password reset sign the user out everywhere | — |
+| Your own password goes through change-password | `use_change_password` |
+| Locking requires a reason (audit log) | 422 |
+| Role/department/area change, deactivation, lock, password reset sign the user out everywhere | — |
+| A vehicle with a responsible driver cannot be retired or moved to another department | `end_assignment_first` |
+| An organisation unit with active people or vehicles cannot be deactivated | `org_unit_in_use` |
+| A new fuel price must start after the current one (past periods are never rewritten) | `price_not_after_current` |
 
 ## 6. Changing this matrix
 
 1. Edit `ROLE_PERMISSIONS` in `app/core/permissions.py` (and the service rule if scoping changes).
-2. Update `MATRIX` and `test_role_permission_table_is_pinned` in `tests/test_permission_matrix.py`.
+2. Update `MATRIX` and `test_role_permission_table_is_pinned` in `tests/test_permission_matrix.py`,
+   and `PERMS` in `web/src/test-utils.tsx`.
 3. Update this document. Major changes need approval (CLAUDE.md, Rule 3).

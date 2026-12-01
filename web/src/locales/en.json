@@ -11,7 +11,11 @@
     "users": "Users",
     "account": "Account",
     "changePassword": "Change password",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "vehicles": "Vehicles",
+    "drivers": "Drivers",
+    "reference": "Reference data",
+    "import": "Import"
   },
   "home": {
     "welcome": "Welcome, {{name}}",
@@ -165,6 +169,214 @@
       "too_long": "It is too long.",
       "too_common": "It is too common.",
       "contains_employee_no": "It contains the employee number."
+    },
+    "plate_taken": "A vehicle with this plate already exists.",
+    "fleet_no_taken": "This fleet number is already used.",
+    "invalid_fuel_configuration": "Invalid fuel set-up: a liquid-fuel vehicle needs a tank capacity, and the second fuel must differ.",
+    "invalid_vehicle": "The vehicle data is not valid.",
+    "end_assignment_first": "End the current driver assignment first.",
+    "vehicle_not_active": "Only active vehicles can be assigned.",
+    "driver_not_active": "The driver's account is not active.",
+    "driver_other_department": "The driver belongs to another department.",
+    "already_assigned": "This driver already holds the vehicle.",
+    "before_current_assignment": "The start is before the current holder's start.",
+    "assignment_overlap": "This period overlaps an earlier assignment of the vehicle.",
+    "assignment_in_future": "The time cannot be in the future.",
+    "end_before_start": "The end must be after the start.",
+    "assignment_already_ended": "This assignment has already ended.",
+    "assignment_not_found": "Assignment not found.",
+    "license_taken": "This licence number belongs to another driver.",
+    "code_taken": "This code is already used.",
+    "org_unit_in_use": "It still has active people or vehicles.",
+    "station_name_taken": "A station with this name already exists.",
+    "price_not_after_current": "The new price must start after the current price's start date.",
+    "price_overlap": "This period overlaps an existing price.",
+    "vehicle_not_found": "Vehicle not found.",
+    "driver_not_found": "Driver not found.",
+    "department_not_found": "Department not found.",
+    "area_not_found": "Area not found.",
+    "station_not_found": "Station not found."
+  },
+  "fuel": {
+    "gasoline_80": "Gasoline 80",
+    "gasoline_92": "Gasoline 92",
+    "gasoline_95": "Gasoline 95",
+    "diesel": "Diesel",
+    "cng": "Natural gas (CNG)"
+  },
+  "vehicleStatus": {
+    "active": "Active",
+    "maintenance": "In maintenance",
+    "inactive": "Retired"
+  },
+  "vehicles": {
+    "title": "Vehicles",
+    "create": "New vehicle",
+    "search": "Search by plate, fleet no., make or model",
+    "allFuels": "All fuel types",
+    "empty": "No vehicles found",
+    "total": "{{count}} vehicles",
+    "unassigned": "No driver",
+    "details": "Details",
+    "col": {
+      "plate": "Plate",
+      "fleetNo": "Fleet no.",
+      "vehicle": "Vehicle",
+      "fuel": "Fuel",
+      "driver": "Responsible driver",
+      "status": "Status"
+    },
+    "form": {
+      "createTitle": "New vehicle",
+      "editTitle": "Edit vehicle",
+      "plateHint": "Arabic letters and digits, in any form (e.g. أ ب ج ١٢٣٤)",
+      "make": "Make",
+      "model": "Model",
+      "year": "Model year",
+      "secondaryFuel": "Second fuel (bi-fuel)",
+      "secondarySame": "Must differ from the main fuel",
+      "tank": "Tank capacity (L)",
+      "tankRequired": "Required for liquid-fuel vehicles (confirmed by the fleet admin)",
+      "cngCapacity": "CNG capacity (m³)",
+      "baseline": "Expected consumption (L/100 km)",
+      "baselineHint": "Manufacturer or fleet reference, used for anomaly checks",
+      "initialOdometer": "Odometer at start (km)"
+    }
+  },
+  "assignments": {
+    "title": "Driver assignments",
+    "assignTo": "Assign to driver",
+    "handoverTo": "Hand over to driver",
+    "assign": "Assign",
+    "handover": "Hand over",
+    "end": "End current assignment",
+    "from": "From",
+    "to": "To",
+    "cairoTime": "Cairo time",
+    "note": "Note",
+    "none": "This vehicle has never been assigned.",
+    "noDrivers": "No eligible drivers in this department",
+    "current": "Current",
+    "now": "now",
+    "assigned": "Driver assigned.",
+    "handedOver": "Vehicle handed over. The previous assignment was closed.",
+    "ended": "Assignment ended."
+  },
+  "drivers": {
+    "title": "Drivers",
+    "intro": "Driver accounts are created under Users or by CSV import. Here you manage licences and see assignments.",
+    "search": "Search by number, name or licence",
+    "unassignedOnly": "Without a vehicle only",
+    "empty": "No drivers found",
+    "total": "{{count}} drivers",
+    "licence": "Driving licence",
+    "licenceNo": "Licence number",
+    "licenceExpiry": "Licence expiry",
+    "licenceMissing": "Not recorded",
+    "licenceState": {
+      "expired": "Expired",
+      "expiring": "Expires soon",
+      "valid": "Valid until"
+    },
+    "editLicence": "Edit licence",
+    "history": "Assignments"
+  },
+  "reference": {
+    "title": "Reference data",
+    "code": "Code",
+    "codeHint": "Latin letters, digits and '-'. Used in CSV files. Cannot be changed later.",
+    "nameAr": "Name (Arabic)",
+    "nameEn": "Name (English)",
+    "departments": {
+      "tab": "Departments",
+      "create": "New department",
+      "edit": "Edit department"
+    },
+    "areas": {
+      "tab": "Operational areas",
+      "create": "New area",
+      "edit": "Edit area"
+    },
+    "stations": {
+      "tab": "Stations",
+      "create": "New station",
+      "edit": "Edit station",
+      "name": "Station name",
+      "brand": "Company",
+      "address": "Address"
+    },
+    "prices": {
+      "tab": "Fuel prices",
+      "intro": "Official prices by date. Adding a price closes the current one on the same date, so the price on any fueling date is known.",
+      "create": "New official price",
+      "price": "Price (EGP)",
+      "perL": "/ L",
+      "perM3": "/ m³",
+      "from": "Effective from",
+      "fromHint": "Must be after the current price's start date",
+      "to": "Until",
+      "current": "Current",
+      "source": "Source (decree, circular)"
+    }
+  },
+  "imports": {
+    "title": "Import from CSV",
+    "intro": "Load the pilot fleet from spreadsheet files. Every file is checked first; nothing is saved unless every row is valid.",
+    "kinds": {
+      "vehicles": "Vehicles",
+      "drivers": "Drivers",
+      "assignments": "Assignments"
+    },
+    "help": {
+      "vehicles": "One row per vehicle. Department and area are given by their codes (see Reference data).",
+      "drivers": "Driver accounts are created without a password. Give each driver a one-time password from Users → Reset password when handing over the phone.",
+      "assignments": "One row per assignment. Rows for the same vehicle must be in date order; a later row hands the vehicle over.",
+      "order": "Recommended order: vehicles, then drivers, then assignments.",
+      "formats": "Excel CSV (UTF-8 or Arabic Windows), comma or semicolon separated. Arabic digits are accepted. Dates: YYYY-MM-DD or DD/MM/YYYY."
+    },
+    "steps": {
+      "file": "Choose file",
+      "check": "Check",
+      "import": "Import"
+    },
+    "template": "Download template",
+    "file": "CSV file",
+    "choose": "Choose a .csv file",
+    "check": "Check file",
+    "summary": "{{rows}} rows: {{valid}} valid, {{errors}} problems.",
+    "fixAndRetry": "Fix these rows in the file and check it again. Nothing has been saved.",
+    "line": "Line",
+    "column": "Column",
+    "problem": "Problem",
+    "confirm": "Import {{count}} rows",
+    "doneTitle": "Import complete",
+    "done": "{{count}} rows imported.",
+    "driversNext": "Next: issue one-time passwords to the drivers from the Users page.",
+    "another": "Import another file",
+    "fileErrors": {
+      "empty_file": "The file is empty.",
+      "no_rows": "The file has a header but no data rows.",
+      "missing_columns": "Required columns are missing:",
+      "unknown_columns": "Unknown columns (check the template):",
+      "duplicate_columns": "A column appears twice.",
+      "too_many_values": "A row has more values than the header:",
+      "too_many_rows": "Too many rows (maximum 2000).",
+      "file_too_large": "The file is too large (maximum 2 MB).",
+      "unknown_encoding": "This is not a CSV text file. In Excel use Save As → CSV."
+    },
+    "issues": {
+      "required": "Required value missing",
+      "invalid_value": "Invalid value",
+      "invalid_number": "Not a number",
+      "invalid_date": "Invalid date",
+      "unknown_vehicle": "No vehicle with this plate",
+      "unknown_driver": "No driver with this employee number",
+      "plate_empty": "Plate is empty",
+      "plate_invalid_characters": "Plate contains characters other than letters and digits",
+      "plate_mixed_scripts": "Plate mixes Arabic and Latin letters",
+      "plate_no_digits": "Plate has no digits",
+      "plate_too_many_letters": "Plate has more than 4 letters",
+      "plate_too_many_digits": "Plate has more than 8 digits"
     }
   }
 }

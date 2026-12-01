@@ -222,3 +222,62 @@ Each protection was broken on purpose in a throw-away copy of the code (host fil
 | `flutter_secure_storage` on a real device | Plugin needs Android; unit tests use an in-memory store | Phase 5 |
 | GitHub Actions CI | Repository still has no remote | First push |
 | Cross-tab web refresh race | Two browser tabs refreshing at the same moment could trigger reuse detection and sign both out. Within one tab, refreshes are de-duplicated (tested) | Monitor in pilot; add a short grace window if seen |
+
+## Phase 3 (2026-12-01): Fleet Master Data
+
+### Summary
+
+| Suite | Result |
+|---|---|
+| Backend: ruff, ruff format, mypy (strict) | ✅ clean |
+| Backend: pytest | ✅ **446 passed** (Phase 2: 226); coverage **95%** |
+| Permission matrix | ✅ **37 endpoints × 6 roles** + 33 anonymous-access checks + completeness + pinned table |
+| Web: ESLint, tsc, Vitest | ✅ **43 passed** (Phase 2: 25) |
+| Web: build | ✅ |
+| Mobile | No changes in Phase 3 (last verified Phase 2) |
+
+### Backend tests added
+- `test_plates.py` (19): Arabic digit forms, letter variants, RTL digit-first typing, bidi marks, tatweel, presentation forms, Latin/digit-only plates, invalid plates.
+- `test_fleet_api.py` (27): plate normalisation + audit; **same plate typed differently = duplicate**; vehicle validation (tank for liquid fuel, bi-fuel, ranges); CNG-only; fleet-admin department limits; scoping by role; search by any plate spelling; fuel-rule updates and audit; **assignment handover preserves history**; **overlapping back-dated assignment rejected** (DB exclusion constraint); assignment rules (inactive vehicle, locked driver, other department, future, same driver); end assignment, retire only after release; timezone-less times rejected; driver list with licence and current vehicle; licence uniqueness.
+- `test_reference_api.py` (5): department codes; units in use cannot be deactivated; stations (name uniqueness ignoring case/spaces); **new fuel price closes the current one**; past periods cannot be rewritten.
+- `test_imports.py` (15): **dry run + import of 20 vehicles**; **20 rows with 6 bad rows → each reported with line and column, nothing imported**; Arabic Excel (Windows-1256, semicolons, decimal comma, Arabic fuel names); Arabic-Indic digits; Excel "Unicode Text" (UTF-16, tabs); unusable files (empty, missing/unknown columns, no rows, renamed .xlsx, too large); templates; **20 drivers created without passwords** (cannot sign in); driver row problems; **full pilot load (vehicles → drivers → assignments incl. a handover in Cairo time) then edit**; out-of-order assignment rows.
+- `test_permission_matrix.py`: extended to all Phase 3 endpoints.
+
+### Mutation checks (deliberate breaks in a throw-away copy)
+
+| Break | Caught |
+|---|---|
+| Fleet-admin department check removed | ✅ 2 failures |
+| Handover does not close the previous period | ✅ 2 failures |
+| Dry run commits | ✅ 1 failure |
+| Import commits despite row errors | ✅ 1 failure |
+| Plates not normalised | ✅ 9 failures |
+| New fuel price does not close the current one | ✅ 1 failure |
+
+### Integration (running stack, through nginx)
+
+| Check | Result |
+|---|---|
+| Migration 0003 on the dev DB | ✅ demo plates rewritten to canonical (`DEMO 1001`); seed re-run creates no duplicates |
+| Example files (`docs/templates/examples`, fake) as `DEMO-FADMIN`: vehicles, drivers, assignments | ✅ each: dry run 20 valid / 0 written, then 20 imported |
+| Re-import of the same vehicles | ✅ 20 × `plate_taken`, nothing written |
+| System administrator import | ✅ 403 |
+| Search `ع ط ٧١٠٠`, `ع-ط 7100`, `7100` | ✅ all find `ع ط 7100` with its imported driver |
+| Template download | ✅ `text/csv`, attachment, UTF-8 BOM |
+| Audit | ✅ 20 `vehicle.create`, 20 `user.create`, 20 `assignment.create`, 3 `import.commit` |
+| Screenshots | ✅ 7 in `docs/screenshots/phase3/` (demo data) |
+
+### Bugs found and fixed during Phase 3
+1. Migration 0003 named unique constraints like check constraints; Alembic uses explicit unique-constraint names verbatim. Caught immediately by the Phase 2 constraint-name test.
+2. Vehicle search ignored the model ("Hilux" found nothing).
+3. Update path raised a plain `ValueError` for invalid fuel combinations (would have been a 500); now `invalid_fuel_configuration` (422).
+4. Windows-1256 decodes any bytes, so a renamed .xlsx or a UTF-16 file was reported as "unknown columns". Now UTF-16 (BOM) is supported and binary files get `unknown_encoding`.
+5. Import errors showed raw validator text in English inside the Arabic UI and no column for rule errors (e.g. duplicate plate). Now plate problems have their own translated codes and rule errors name the column.
+6. Web test harness permissions were still Phase 2 (`test-utils.tsx`); aligned with the backend table.
+
+### Not verified
+| Item | Reason |
+|---|---|
+| A real GASCO vehicle/driver list | Not provided (and must not be used without approval); fake 20-vehicle files used |
+| Excel on Windows producing the files | Encodings reproduced byte-for-byte in tests (cp1256, UTF-8 BOM, UTF-16); not opened in real Excel here |
+| GitHub Actions CI | No remote yet |

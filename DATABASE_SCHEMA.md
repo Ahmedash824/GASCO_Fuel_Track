@@ -44,24 +44,24 @@ audit_log, refresh_tokens, devices, jobs (queue)
 
 **users**: `id`, `employee_no` (unique), `full_name_ar`, `full_name_en`, `email` (unique, nullable), `phone`, `password_hash` (nullable = no password set yet; cannot log in), `role` (enum: driver, supervisor, fleet_admin, manager, auditor, sys_admin), `department_id`, `area_id` (nullable; scope for supervisors), `status` (active/locked/inactive; `locked` = administrator lock), `failed_logins`, `locked_until` (temporary lockout after repeated failures), `token_version` (embedded in access tokens; incremented to invalidate them), `password_changed_at`, `last_login_at`, `must_change_password`, `external_ref`. *(Phase 2: `locked_until`, `token_version`, `password_changed_at`.)*
 
-**driver_profiles**: `id`, `user_id` (unique) → users, `license_no`, `license_expiry`, `status`.
+**driver_profiles**: `id`, `user_id` (unique) → users, `license_no` (unique, Phase 3), `license_expiry`, `status`.
 
 **devices**: `id`, `user_id`, `device_fingerprint` (random per-install ID from the app, not a hardware ID; unique per user), `platform`, `app_version`, `registered_at`, `last_seen_at`, `revoked_at`. *(Phase 2: `last_seen_at`, unique (`user_id`, `device_fingerprint`).)*
 
 **refresh_tokens**: `id`, `user_id`, `device_id` (null = web session), `family_id` (one per login; re-use of a rotated token revokes the family), `token_hash` (SHA-256; the token itself is never stored), `expires_at`, `revoked_at`, `replaced_by`. *(Phase 2: `family_id`.)*
 
-Migrations: `0001_initial_schema` (Phase 1), `0002_auth` (Phase 2).
+Migrations: `0001_initial_schema` (Phase 1), `0002_auth` (Phase 2), `0003_fleet_master_data` (Phase 3: unique `stations.name`, unique `driver_profiles.license_no`, canonical plates).
 
 ### Fleet
 
-**vehicles**: `id`, `plate_no` (unique, normalised Arabic/Latin form), `fleet_no` (unique), `make`, `model`, `model_year`, `fuel_type` (enum: gasoline_80, gasoline_92, gasoline_95, diesel, cng), `secondary_fuel_type` (nullable; bi-fuel vehicles, must differ from `fuel_type`), `tank_capacity_l` (0–2000; **required unless the vehicle is CNG-only**), `cng_capacity_m3` (nullable), `baseline_l_per_100km` (nullable; manufacturer/fleet expectation), `department_id`, `area_id`, `initial_odometer_km`, `status` (active/maintenance/inactive), `external_ref`.
+**vehicles**: `id`, `plate_no` (unique; canonical form from `app/core/plates.py`, e.g. `ا ب ج 1234`, so variant spellings collide), `fleet_no` (unique), `make`, `model`, `model_year`, `fuel_type` (enum: gasoline_80, gasoline_92, gasoline_95, diesel, cng), `secondary_fuel_type` (nullable; bi-fuel vehicles, must differ from `fuel_type`), `tank_capacity_l` (0–2000; **required unless the vehicle is CNG-only**), `cng_capacity_m3` (nullable), `baseline_l_per_100km` (nullable; manufacturer/fleet expectation), `department_id`, `area_id`, `initial_odometer_km`, `status` (active/maintenance/inactive), `external_ref`.
 
 **vehicle_assignments**: `id`, `vehicle_id`, `driver_id`, `assigned_from`, `assigned_to` (nullable = current), `assigned_by`, `note`.
 - `ex_vehicle_assignments_no_overlap`: **one responsible driver per vehicle at any instant** (`btree_gist`, `vehicle_id =` + `tstzrange(from, coalesce(to,'infinity'), '[)') &&`). A new period may start exactly when the previous one ends.
 - `assigned_to > assigned_from` when set.
 - Transactions keep the driver *at the time*, so reassignment never rewrites history.
 
-**stations**: `id`, `name`, `brand`, `area_id` (nullable), `address`, `status`. Drivers can submit free-text station names; admins can map them to a station.
+**stations**: `id`, `name` (unique, Phase 3), `brand`, `area_id` (nullable), `address`, `status`. Drivers can submit free-text station names; admins can map them to a station.
 
 **fuel_prices**: `id`, `fuel_type`, `unit_price` (EGP per L, or per m³ for CNG), `effective_from`, `effective_to` (nullable, exclusive), `source_note`. `ex_fuel_prices_no_overlap` prevents overlapping periods per fuel type. Egyptian official prices change on government decision, so the price on the fueling date is used for validation.
 

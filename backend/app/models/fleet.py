@@ -70,6 +70,7 @@ class Vehicle(UUIDPk, Timestamps, Base):
         ),
     )
 
+    # Canonical form from app.core.plates.normalise_plate (Phase 3), so variants collide.
     plate_no: Mapped[str] = mapped_column(String(32), unique=True)
     fleet_no: Mapped[str | None] = mapped_column(String(32), unique=True)
     make: Mapped[str] = mapped_column(String(64))
@@ -131,7 +132,7 @@ class Station(UUIDPk, Timestamps, Base):
     __tablename__ = "stations"
     __table_args__ = (enum_check("status", RecordStatus),)
 
-    name: Mapped[str] = mapped_column(String(200))
+    name: Mapped[str] = mapped_column(String(200), unique=True)
     brand: Mapped[str | None] = mapped_column(String(100))
     area_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("operational_areas.id", ondelete="RESTRICT")

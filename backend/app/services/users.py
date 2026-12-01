@@ -147,22 +147,31 @@ def _guard_admin_loss(db: Session, actor: User, target: User, *, losing_access: 
 
 
 def create_user(
-    db: Session, *, actor: User, data: dict[str, Any], initial_password: str, ip: str | None
+    db: Session,
+    *,
+    actor: User,
+    data: dict[str, Any],
+    initial_password: str | None,
+    ip: str | None,
 ) -> User:
+    """Create an account. Without `initial_password` (CSV import) the account cannot sign
+    in until an administrator issues a one-time password with reset-password, so no
+    password list is ever produced."""
     _require_manage(actor, data["role"], data.get("department_id"))
     _validate_org(db, data["role"], data.get("department_id"), data.get("area_id"))
     _check_unique(db, employee_no=data["employee_no"], email=data.get("email"), exclude=None)
-    try:
-        check_password_policy(initial_password, data["employee_no"])
-    except AuthError as exc:
-        raise UserRuleError(exc.code) from exc
+    if initial_password is not None:
+        try:
+            check_password_policy(initial_password, data["employee_no"])
+        except AuthError as exc:
+            raise UserRuleError(exc.code) from exc
 
     user = User(
         **data,
         status=UserStatus.ACTIVE,
         must_change_password=True,  # the initial password is a one-time password
-        password_hash=hash_password(initial_password),
-        password_changed_at=datetime.now(UTC),
+        password_hash=hash_password(initial_password) if initial_password else None,
+        password_changed_at=datetime.now(UTC) if initial_password else None,
     )
     db.add(user)
     db.flush()

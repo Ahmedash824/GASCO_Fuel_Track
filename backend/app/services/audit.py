@@ -26,6 +26,15 @@ USER_AUDIT_FIELDS = (
 )
 
 
+def snapshot(obj: object, fields: tuple[str, ...]) -> dict[str, Any]:
+    """JSON-safe copy of selected attributes (UUID, Decimal, date -> str)."""
+    snap: dict[str, Any] = {}
+    for field in fields:
+        value = getattr(obj, field)
+        snap[field] = value if value is None or isinstance(value, bool | int | str) else str(value)
+    return snap
+
+
 def user_snapshot(user: User) -> dict[str, Any]:
     snap: dict[str, Any] = {}
     for field in USER_AUDIT_FIELDS:

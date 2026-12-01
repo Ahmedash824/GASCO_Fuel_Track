@@ -77,7 +77,7 @@ class DriverProfile(UUIDPk, Timestamps, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), unique=True
     )
-    license_no: Mapped[str | None] = mapped_column(String(64))
+    license_no: Mapped[str | None] = mapped_column(String(64), unique=True)
     license_expiry: Mapped[date | None] = mapped_column(Date)
     status: Mapped[str] = mapped_column(String(16), server_default=RecordStatus.ACTIVE.value)
 

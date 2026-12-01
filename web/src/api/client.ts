@@ -57,13 +57,16 @@ async function toApiError(res: Response): Promise<ApiError> {
 interface RequestOptions {
   method?: string;
   body?: unknown;
+  /** Raw bytes sent as-is (CSV import), instead of a JSON body. */
+  raw?: { data: Blob | ArrayBuffer; contentType: string };
   signal?: AbortSignal;
-  query?: Record<string, string | number | undefined | null>;
+  query?: Record<string, string | number | boolean | undefined | null>;
 }
 
 function send(path: string, opts: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (opts.raw) headers['Content-Type'] = opts.raw.contentType;
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   let url = BASE + path;
   if (opts.query) {
@@ -77,7 +80,7 @@ function send(path: string, opts: RequestOptions): Promise<Response> {
   return fetch(url, {
     method: opts.method ?? 'GET',
     headers,
-    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    body: opts.raw ? opts.raw.data : opts.body === undefined ? undefined : JSON.stringify(opts.body),
     credentials: 'same-origin',
     signal: opts.signal,
   });
@@ -106,13 +109,23 @@ export function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
-export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+async function sendWithRefresh(path: string, opts: RequestOptions): Promise<Response> {
   let res = await send(path, opts);
   const retryable = res.status === 401 && !path.startsWith('/auth/');
   if (retryable && (await refreshSession())) {
     res = await send(path, opts);
   }
   if (!res.ok) throw await toApiError(res);
+  return res;
+}
+
+/** Download a file (e.g. a CSV template) with the user's credentials. */
+export async function apiBlob(path: string): Promise<Blob> {
+  return (await sendWithRefresh(path, {})).blob();
+}
+
+export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const res = await sendWithRefresh(path, opts);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }

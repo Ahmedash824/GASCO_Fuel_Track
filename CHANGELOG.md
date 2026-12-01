@@ -4,6 +4,17 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — Phase 3 (2026-12-01)
+- Vehicles: create, edit, search (any plate spelling), filters; plate normalisation for Arabic plates; bi-fuel and CNG rules.
+- Driver assignments with handover, end, and full history; overlap protection.
+- Drivers page with licence number, expiry warnings and current vehicle.
+- Reference data: departments and operational areas (create, rename, deactivate when unused), stations, official fuel prices by effective date.
+- CSV import of vehicles, drivers and assignments with dry-run check, per-line errors and all-or-nothing import; templates and fake examples in `docs/templates/`; guide in `docs/IMPORT_GUIDE.md`.
+- Migration `0003_fleet_master_data`: unique station names and licence numbers, canonical plates.
+
+### Changed — Phase 3
+- New permissions `org:manage`, `fleet:read`, `fleet:manage` (see `docs/PERMISSIONS.md`). System administrators manage organisation units but not fleet data.
+
 ### Added — Phase 1 (2026-11-30)
 - Backend (FastAPI, Python 3.12): settings, JSON logging with request IDs, `/api/v1/health`, OpenAPI at `/api/docs`.
 - Database migration `0001_initial_schema` (PostgreSQL 16): departments, operational areas, users, driver profiles, devices, refresh tokens, vehicles, vehicle assignments, stations, fuel prices, fuel transactions, attachments, audit log. Integrity rules are enforced in the database.

@@ -1,6 +1,17 @@
-import { api } from './client';
+import { api, apiBlob } from './client';
 import type {
+  Assignment,
   Device,
+  Driver,
+  FuelPrice,
+  FuelType,
+  ImportKind,
+  ImportResult,
+  Page,
+  Station,
+  Vehicle,
+  VehicleInput,
+  VehicleStatus,
   Me,
   OrgUnit,
   Role,
@@ -60,5 +71,75 @@ export const revokeDevice = (id: string, reason: string) =>
 
 // ----------------------------------------------------------------------------- organisation
 
-export const listDepartments = () => api<OrgUnit[]>('/departments');
-export const listAreas = () => api<OrgUnit[]>('/areas');
+export const listDepartments = (includeInactive = false) =>
+  api<OrgUnit[]>('/departments', { query: { include_inactive: includeInactive || undefined } });
+export const listAreas = (includeInactive = false) =>
+  api<OrgUnit[]>('/areas', { query: { include_inactive: includeInactive || undefined } });
+
+export type OrgKind = 'departments' | 'areas';
+export const createOrgUnit = (kind: OrgKind, body: Partial<OrgUnit>) =>
+  api<OrgUnit>(`/${kind}`, { method: 'POST', body });
+export const updateOrgUnit = (kind: OrgKind, id: string, body: Partial<OrgUnit>) =>
+  api<OrgUnit>(`/${kind}/${id}`, { method: 'PATCH', body });
+
+// ----------------------------------------------------------------------------- fleet
+
+export interface VehicleQuery {
+  q?: string;
+  status?: VehicleStatus | null;
+  fuel_type?: FuelType | null;
+  limit: number;
+  offset: number;
+}
+
+export const listVehicles = (query: VehicleQuery, signal?: AbortSignal) =>
+  api<Page<Vehicle>>('/vehicles', { query: { ...query }, signal });
+export const createVehicle = (body: VehicleInput) =>
+  api<Vehicle>('/vehicles', { method: 'POST', body });
+export const updateVehicle = (id: string, body: VehicleInput) =>
+  api<Vehicle>(`/vehicles/${id}`, { method: 'PATCH', body });
+export const vehicleAssignments = (id: string) =>
+  api<Assignment[]>(`/vehicles/${id}/assignments`);
+export const assignDriver = (
+  vehicleId: string,
+  body: { driver_id: string; assigned_from?: string; note?: string },
+) => api<Assignment>(`/vehicles/${vehicleId}/assignments`, { method: 'POST', body });
+export const endAssignment = (id: string, body: { assigned_to?: string; note?: string }) =>
+  api<Assignment>(`/assignments/${id}/end`, { method: 'POST', body });
+
+export const listDrivers = (
+  query: { q?: string; unassigned?: boolean; limit: number; offset: number },
+  signal?: AbortSignal,
+) =>
+  api<Page<Driver>>('/drivers', {
+    query: { ...query, unassigned: query.unassigned || undefined },
+    signal,
+  });
+export const updateDriver = (
+  id: string,
+  body: { license_no?: string | null; license_expiry?: string | null },
+) => api<Driver>(`/drivers/${id}`, { method: 'PATCH', body });
+export const driverAssignments = (id: string) => api<Assignment[]>(`/drivers/${id}/assignments`);
+
+export const listStations = (includeInactive = false) =>
+  api<Station[]>('/stations', { query: { include_inactive: includeInactive || undefined } });
+export const createStation = (body: Partial<Station>) =>
+  api<Station>('/stations', { method: 'POST', body });
+export const updateStation = (id: string, body: Partial<Station>) =>
+  api<Station>(`/stations/${id}`, { method: 'PATCH', body });
+
+export const listFuelPrices = () => api<FuelPrice[]>('/fuel-prices');
+export const addFuelPrice = (body: {
+  fuel_type: FuelType;
+  unit_price: string;
+  effective_from: string;
+  source_note?: string | null;
+}) => api<FuelPrice>('/fuel-prices', { method: 'POST', body });
+
+export const runImport = (kind: ImportKind, file: File, dryRun: boolean) =>
+  api<ImportResult>(`/imports/${kind}`, {
+    method: 'POST',
+    query: { dry_run: dryRun ? 'true' : 'false' },
+    raw: { data: file, contentType: 'text/csv' },
+  });
+export const importTemplate = (kind: ImportKind) => apiBlob(`/imports/${kind}/template`);

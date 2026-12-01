@@ -1,4 +1,5 @@
-"""Permission matrix: every role x every endpoint (Phase 2 Definition of Done).
+"""Permission matrix: every role x every endpoint (Phase 2 Definition of Done, extended
+in Phase 3).
 
 1. Every route registered in the app is listed in MATRIX (adding an endpoint without
    deciding its permissions fails the build).
@@ -6,8 +7,10 @@
 3. Each role gets exactly the access documented in docs/PERMISSIONS.md.
 """
 
+import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -16,13 +19,14 @@ from sqlalchemy.orm import Session
 
 from app.core.permissions import ROLE_PERMISSIONS
 from app.main import create_app
-from app.models import Device, User
+from app.models import Device, DriverProfile, User, VehicleAssignment
 from tests import factories as f
 
 ROLES = ["driver", "supervisor", "fleet_admin", "manager", "auditor", "sys_admin"]
-ALL = set(ROLES)
+ALL = frozenset(ROLES)
 STAFF = ALL - {"driver"}
-MANAGERS = {"sys_admin", "fleet_admin"}
+USER_ADMINS = frozenset({"sys_admin", "fleet_admin"})  # users:manage, devices:manage, org:manage
+FLEET_ADMINS = frozenset({"fleet_admin"})  # fleet:manage
 
 # Reachable without an access token (they authenticate by other means or are public).
 PUBLIC = {
@@ -36,25 +40,28 @@ PUBLIC = {
 @dataclass(frozen=True)
 class Case:
     method: str
-    path: str  # may contain {user_id} / {device_id}
+    path: str  # OpenAPI path; {placeholders} are filled from the world fixture
     allowed: frozenset[str]
     body: dict[str, Any] | None = None
+    # placeholder -> world key, when the placeholder name alone is ambiguous
+    alias: dict[str, str] = field(default_factory=dict)
 
 
 MATRIX: list[Case] = [
-    Case("GET", "/api/v1/auth/me", frozenset(ALL)),
+    # --- auth / users (Phase 2)
+    Case("GET", "/api/v1/auth/me", ALL),
     Case(
         "POST",
         "/api/v1/auth/change-password",
-        frozenset(ALL),
+        ALL,
         # Wrong current password: authorised but rejected with 400, nothing changes.
         {"current_password": "not-the-password", "new_password": "Another-Secret-9"},
     ),
-    Case("GET", "/api/v1/users", frozenset(STAFF)),
+    Case("GET", "/api/v1/users", STAFF),
     Case(
         "POST",
         "/api/v1/users",
-        frozenset(MANAGERS),
+        USER_ADMINS,
         {
             "employee_no": "MATRIX-1",
             "full_name_ar": "مصفوفة",
@@ -63,20 +70,89 @@ MATRIX: list[Case] = [
             "initial_password": "Matrix-Secret-77",
         },
     ),
-    Case("GET", "/api/v1/users/{user_id}", frozenset(STAFF)),
-    Case("PATCH", "/api/v1/users/{user_id}", frozenset(MANAGERS), {"full_name_en": "Matrix"}),
+    Case("GET", "/api/v1/users/{user_id}", STAFF),
+    Case("PATCH", "/api/v1/users/{user_id}", USER_ADMINS, {"full_name_en": "Matrix"}),
     Case(
         "POST",
         "/api/v1/users/{user_id}/reset-password",
-        frozenset(MANAGERS),
+        USER_ADMINS,
         {"new_password": "Matrix-Secret-77"},
     ),
-    Case("POST", "/api/v1/users/{user_id}/lock", frozenset(MANAGERS), {"reason": "matrix"}),
-    Case("POST", "/api/v1/users/{user_id}/unlock", frozenset(MANAGERS)),
-    Case("GET", "/api/v1/users/{user_id}/devices", frozenset(STAFF)),
-    Case("POST", "/api/v1/devices/{device_id}/revoke", frozenset(MANAGERS), {"reason": "matrix"}),
-    Case("GET", "/api/v1/departments", frozenset(STAFF)),
-    Case("GET", "/api/v1/areas", frozenset(STAFF)),
+    Case("POST", "/api/v1/users/{user_id}/lock", USER_ADMINS, {"reason": "matrix"}),
+    Case("POST", "/api/v1/users/{user_id}/unlock", USER_ADMINS),
+    Case("GET", "/api/v1/users/{user_id}/devices", STAFF),
+    Case("POST", "/api/v1/devices/{device_id}/revoke", USER_ADMINS, {"reason": "matrix"}),
+    # --- organisation (Phase 2 read, Phase 3 manage)
+    Case("GET", "/api/v1/departments", STAFF),
+    Case(
+        "POST",
+        "/api/v1/departments",
+        USER_ADMINS,
+        {"code": "MX-D", "name_ar": "إدارة مصفوفة", "name_en": "Matrix dept"},
+    ),
+    Case(
+        "PATCH",
+        "/api/v1/departments/{unit_id}",
+        USER_ADMINS,
+        {"name_en": "Matrix"},
+        {"unit_id": "department_id"},
+    ),
+    Case("GET", "/api/v1/areas", STAFF),
+    Case(
+        "POST",
+        "/api/v1/areas",
+        USER_ADMINS,
+        {"code": "MX-A", "name_ar": "منطقة مصفوفة", "name_en": "Matrix area"},
+    ),
+    Case(
+        "PATCH",
+        "/api/v1/areas/{unit_id}",
+        USER_ADMINS,
+        {"name_en": "Matrix"},
+        {"unit_id": "area_id"},
+    ),
+    # --- fleet master data (Phase 3)
+    Case("GET", "/api/v1/stations", STAFF),
+    Case("POST", "/api/v1/stations", FLEET_ADMINS, {"name": "Matrix station"}),
+    Case("PATCH", "/api/v1/stations/{station_id}", FLEET_ADMINS, {"brand": "Matrix"}),
+    Case("GET", "/api/v1/fuel-prices", STAFF),
+    Case(
+        "POST",
+        "/api/v1/fuel-prices",
+        FLEET_ADMINS,
+        {"fuel_type": "diesel", "unit_price": "15.5", "effective_from": "2026-12-01"},
+    ),
+    Case("GET", "/api/v1/vehicles", STAFF),
+    Case(
+        "POST",
+        "/api/v1/vehicles",
+        FLEET_ADMINS,
+        {
+            "plate_no": "م ت 999",
+            "make": "Matrix",
+            "model": "M",
+            "fuel_type": "diesel",
+            "tank_capacity_l": "80",
+            "department_id": "{department_id}",
+            "area_id": "{area_id}",
+        },
+    ),
+    Case("GET", "/api/v1/vehicles/{vehicle_id}", STAFF),
+    Case("PATCH", "/api/v1/vehicles/{vehicle_id}", FLEET_ADMINS, {"make": "Matrix"}),
+    Case("GET", "/api/v1/vehicles/{vehicle_id}/assignments", STAFF),
+    Case(
+        "POST",
+        "/api/v1/vehicles/{vehicle_id}/assignments",
+        FLEET_ADMINS,
+        {"driver_id": "{other_driver_id}"},  # handover to a second driver
+    ),
+    Case("POST", "/api/v1/assignments/{assignment_id}/end", FLEET_ADMINS, {}),
+    Case("GET", "/api/v1/drivers", STAFF),
+    Case("GET", "/api/v1/drivers/{driver_id}", STAFF),
+    Case("PATCH", "/api/v1/drivers/{driver_id}", FLEET_ADMINS, {"license_no": "MX-1"}),
+    Case("GET", "/api/v1/drivers/{driver_id}/assignments", STAFF),
+    Case("GET", "/api/v1/imports/{kind}/template", FLEET_ADMINS),
+    Case("POST", "/api/v1/imports/{kind}", FLEET_ADMINS),  # empty body -> 422 when allowed
 ]
 
 
@@ -94,30 +170,33 @@ def test_every_route_is_in_the_matrix() -> None:
     assert _routes() == documented, "update MATRIX and docs/PERMISSIONS.md"
 
 
+def _dummy_path(path: str) -> str:
+    path = path.replace("{kind}", "vehicles")
+    return re.sub(r"\{[a-z_]+\}", "00000000-0000-0000-0000-000000000001", path)
+
+
 @pytest.mark.parametrize(("method", "path"), sorted(_routes() - PUBLIC))
 def test_no_route_reachable_without_token(client: TestClient, method: str, path: str) -> None:
-    url = path.replace("{user_id}", "00000000-0000-0000-0000-000000000001").replace(
-        "{device_id}", "00000000-0000-0000-0000-000000000002"
-    )
-    r = client.request(method, url, json={})
+    r = client.request(method, _dummy_path(path), json={})
     assert r.status_code == 401, f"{method} {path} answered {r.status_code} without a token"
 
 
 @pytest.fixture
 def world(db: Session) -> dict[str, Any]:
-    """One department + area; one actor per role inside it; a driver target with a device."""
+    """One department + area; one actor per role inside it; a driver target with a
+    device; a vehicle assigned to that driver; a second, unassigned driver; a station."""
     dept, area = f.department(db), f.area(db)
     actors = {
         role: f.user(
-            db,
-            role,
-            password="Matrix-Actor-Pass-1",
-            department_id=dept.id,
-            area_id=area.id,
+            db, role, password="Matrix-Actor-Pass-1", department_id=dept.id, area_id=area.id
         )
         for role in ROLES
     }
     target = f.user(db, "driver", department_id=dept.id, area_id=area.id)
+    profile = DriverProfile(user_id=target.id)
+    other = f.user(db, "driver", department_id=dept.id, area_id=area.id)
+    other_profile = DriverProfile(user_id=other.id)
+    db.add_all([profile, other_profile])
     device = Device(
         user_id=target.id,
         device_fingerprint="matrix-device-000000",
@@ -125,8 +204,29 @@ def world(db: Session) -> dict[str, Any]:
         registered_at=target.created_at,
     )
     db.add(device)
+    vehicle = f.vehicle(db, department_id=dept.id, area_id=area.id)
     db.flush()
-    return {"dept": dept, "actors": actors, "target": target, "device": device}
+    assignment = VehicleAssignment(
+        vehicle_id=vehicle.id,
+        driver_id=profile.id,
+        assigned_from=datetime.now(UTC) - timedelta(days=30),
+    )
+    db.add(assignment)
+    station = f.station(db)
+    db.flush()
+    ids = {
+        "user_id": target.id,
+        "device_id": device.id,
+        "department_id": dept.id,
+        "area_id": area.id,
+        "vehicle_id": vehicle.id,
+        "driver_id": profile.id,
+        "other_driver_id": other_profile.id,
+        "assignment_id": assignment.id,
+        "station_id": station.id,
+        "kind": "vehicles",
+    }
+    return {"actors": actors, "ids": {k: str(v) for k, v in ids.items()}}
 
 
 def _fill(value: Any, ids: dict[str, str]) -> Any:
@@ -149,11 +249,9 @@ def test_role_access(
     case: Case,
 ) -> None:
     actor: User = world["actors"][role]
-    ids = {
-        "user_id": str(world["target"].id),
-        "device_id": str(world["device"].id),
-        "department_id": str(world["dept"].id),
-    }
+    ids = dict(world["ids"])
+    for placeholder, key in case.alias.items():
+        ids[placeholder] = ids[key]
     r = client.request(
         case.method, _fill(case.path, ids), headers=auth(actor), json=_fill(case.body, ids)
     )
@@ -166,15 +264,15 @@ def test_role_access(
 def test_role_permission_table_is_pinned() -> None:
     """Endpoints are also guarded in the service layer, so an accidental grant in
     ROLE_PERMISSIONS might not show up in the HTTP matrix above. Pin the table itself."""
-    read = {"users:read", "org:read"}
-    manage = read | {"users:manage", "devices:manage"}
+    read = {"users:read", "org:read", "fleet:read"}
+    user_admin = {"users:manage", "devices:manage", "org:manage"}
     expected = {
         "driver": set(),
         "supervisor": read,
-        "fleet_admin": manage,
+        "fleet_admin": read | user_admin | {"fleet:manage"},
         "manager": read,
         "auditor": read,
-        "sys_admin": manage,
+        "sys_admin": read | user_admin,
     }
     actual = {role.value: {p.value for p in perms} for role, perms in ROLE_PERMISSIONS.items()}
     assert actual == expected, "update this test and docs/PERMISSIONS.md together"

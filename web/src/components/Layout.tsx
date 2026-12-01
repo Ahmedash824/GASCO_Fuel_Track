@@ -51,6 +51,18 @@ export function Layout() {
       <AppShell.Navbar p="sm">
         <Stack gap={4}>
           <NavLink component={RouterLink} to="/" end label={t('nav.home')} />
+          {can('fleet:read') && (
+            <NavLink component={RouterLink} to="/vehicles" label={t('nav.vehicles')} />
+          )}
+          {can('fleet:read') && (
+            <NavLink component={RouterLink} to="/drivers" label={t('nav.drivers')} />
+          )}
+          {can('org:read') && (
+            <NavLink component={RouterLink} to="/reference" label={t('nav.reference')} />
+          )}
+          {can('fleet:manage') && (
+            <NavLink component={RouterLink} to="/import" label={t('nav.import')} />
+          )}
           {can('users:read') && <NavLink component={RouterLink} to="/users" label={t('nav.users')} />}
         </Stack>
       </AppShell.Navbar>

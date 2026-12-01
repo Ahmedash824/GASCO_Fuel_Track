@@ -1,0 +1,21 @@
+﻿plate_no,make,model,fuel_type,department_code,area_code,fleet_no,model_year,tank_capacity_l,baseline_l_per_100km,initial_odometer_km
+ع ط 7100,Toyota,Hilux,diesel,DEMO-OPS,DEMO-AREA,EX-001,2018,80,11.5,30000
+ق ف 7101,Mitsubishi,L200,diesel,DEMO-OPS,DEMO-AREA,EX-002,2019,75,12.0,32500
+ل م 7102,Nissan,Sunny,gasoline_92,DEMO-OPS,DEMO-AREA,EX-003,2020,41,7.5,35000
+ن ه 7103,Hyundai,Elantra,gasoline_92,DEMO-OPS,DEMO-AREA,EX-004,2021,50,8.0,37500
+و ى 7104,Toyota,Hilux,diesel,DEMO-OPS,DEMO-AREA,EX-005,2022,80,11.5,40000
+س ص 7105,Mitsubishi,L200,diesel,DEMO-OPS,DEMO-AREA,EX-006,2023,75,12.0,42500
+ب ت 7106,Nissan,Sunny,gasoline_92,DEMO-OPS,DEMO-AREA,EX-007,2018,41,7.5,45000
+ج د 7107,Hyundai,Elantra,gasoline_92,DEMO-OPS,DEMO-AREA,EX-008,2019,50,8.0,47500
+ر ز 7108,Toyota,Hilux,diesel,DEMO-OPS,DEMO-AREA,EX-009,2020,80,11.5,50000
+ك ل 7109,Mitsubishi,L200,diesel,DEMO-OPS,DEMO-AREA,EX-010,2021,75,12.0,52500
+ع ط 7110,Nissan,Sunny,gasoline_92,DEMO-OPS,DEMO-AREA,EX-011,2022,41,7.5,55000
+ق ف 7111,Hyundai,Elantra,gasoline_92,DEMO-OPS,DEMO-AREA,EX-012,2023,50,8.0,57500
+ل م 7112,Toyota,Hilux,diesel,DEMO-OPS,DEMO-AREA,EX-013,2018,80,11.5,60000
+ن ه 7113,Mitsubishi,L200,diesel,DEMO-OPS,DEMO-AREA,EX-014,2019,75,12.0,62500
+و ى 7114,Nissan,Sunny,gasoline_92,DEMO-OPS,DEMO-AREA,EX-015,2020,41,7.5,65000
+س ص 7115,Hyundai,Elantra,gasoline_92,DEMO-OPS,DEMO-AREA,EX-016,2021,50,8.0,67500
+ب ت 7116,Toyota,Hilux,diesel,DEMO-OPS,DEMO-AREA,EX-017,2022,80,11.5,70000
+ج د 7117,Mitsubishi,L200,diesel,DEMO-OPS,DEMO-AREA,EX-018,2023,75,12.0,72500
+ر ز 7118,Nissan,Sunny,gasoline_92,DEMO-OPS,DEMO-AREA,EX-019,2018,41,7.5,75000
+ك ل 7119,Hyundai,Elantra,gasoline_92,DEMO-OPS,DEMO-AREA,EX-020,2019,50,8.0,77500
