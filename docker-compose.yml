@@ -1,0 +1,58 @@
+# GASCO FuelTrack — local development stack.
+#   docker compose up -d --build      -> http://localhost:8080  (web)  /api/docs (API)
+# Production overrides (TLS, backups) are added in Phase 6.
+
+name: fueltrack
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+      TZ: UTC
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # Not published to the host by default. Uncomment for a local SQL client:
+    # ports: ["127.0.0.1:5432:5432"]
+
+  migrate:
+    build: { context: ./backend, target: dev }
+    env_file: .env
+    command: ["alembic", "upgrade", "head"]
+    volumes: ["./backend:/app"]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build: { context: ./backend, target: dev }
+    env_file: .env
+    volumes: ["./backend:/app"]
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/v1/health', timeout=3).status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: { context: ./web }
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${FUELTRACK_HTTP_PORT:-8080}:80"
+    restart: unless-stopped
+
+volumes:
+  db-data:

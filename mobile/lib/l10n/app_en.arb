@@ -1,0 +1,7 @@
+{
+  "@@locale": "en",
+  "appTitle": "GASCO FuelTrack",
+  "@appTitle": { "description": "Application name shown in the app bar" },
+  "welcome": "Welcome",
+  "foundationNotice": "Foundation build (Phase 1). Fuel capture screens arrive in Phase 5."
+}

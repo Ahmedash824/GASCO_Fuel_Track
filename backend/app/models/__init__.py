@@ -1,0 +1,24 @@
+"""Import every model so Base.metadata is complete (used by Alembic)."""
+
+from app.models.base import Base
+from app.models.fleet import FuelPrice, Station, Vehicle, VehicleAssignment
+from app.models.identity import Device, DriverProfile, RefreshToken, User
+from app.models.organisation import Department, OperationalArea
+from app.models.transactions import Attachment, AuditLog, FuelTransaction
+
+__all__ = [
+    "Attachment",
+    "AuditLog",
+    "Base",
+    "Department",
+    "Device",
+    "DriverProfile",
+    "FuelPrice",
+    "FuelTransaction",
+    "OperationalArea",
+    "RefreshToken",
+    "Station",
+    "User",
+    "Vehicle",
+    "VehicleAssignment",
+]

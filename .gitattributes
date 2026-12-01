@@ -1,0 +1,13 @@
+# Keep LF line endings everywhere: these files are read by Linux containers
+# (Dockerfiles, nginx config, Python, shell), where CRLF can break them.
+* text=auto eol=lf
+
+# PowerShell scripts are run on the Windows host.
+*.ps1 text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.jar binary
+*.apk binary

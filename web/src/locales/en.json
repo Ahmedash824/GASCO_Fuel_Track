@@ -1,0 +1,23 @@
+{
+  "app": {
+    "title": "GASCO FuelTrack",
+    "subtitle": "Fleet fuel management"
+  },
+  "language": {
+    "switch": "Change language"
+  },
+  "home": {
+    "welcome": "Welcome to FuelTrack",
+    "foundation": "This is the foundation build (Phase 1). Screens are added in later phases."
+  },
+  "status": {
+    "title": "System status",
+    "checking": "Checking…",
+    "ok": "Operational",
+    "degraded": "Degraded",
+    "unreachable": "Unreachable",
+    "api": "API server",
+    "database": "Database",
+    "version": "Version"
+  }
+}

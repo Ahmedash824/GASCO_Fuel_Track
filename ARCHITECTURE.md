@@ -1,0 +1,172 @@
+# GASCO FuelTrack — Architecture
+
+Status: **Proposed (Phase 0). Not yet approved.** Items marked **[DECISION]** need user sign-off before Phase 1.
+
+---
+
+## 1. Architectural drivers
+
+| Driver | Consequence for the design |
+|---|---|
+| Internal data of a state-owned energy company (driver identities, vehicle movements, spend) | Self-hosted by default; no third-party data processors without approval |
+| Egypt Personal Data Protection Law No. 151/2020 (cross-border transfer of personal data needs a licence/permit) | Keep personal data (driver names, employee IDs, photos) on infrastructure in Egypt |
+| Pilot: 20 vehicles, 1 area, 12 weeks (~700–1,000 transactions, ~2,000 photos) | Small, simple deployment; no microservices, no Kubernetes |
+| Drivers refuel at stations with weak mobile coverage | Mobile app must work offline and sync later, idempotently |
+| Fraud/loss detection is a core goal | Immutable originals, full audit trail, explainable rules over black-box ML |
+| Future ERP, GPS, AD and fuel-card integration | Clean API boundary, modular backend, standard protocols (REST/OpenAPI, OIDC) |
+| Small team, Windows dev machine | Few languages and components; everything runs in Docker Compose |
+
+## 2. Recommended architecture: modular monolith, self-hosted
+
+```
+                      GASCO network / VPN (TLS everywhere)
+ ┌──────────────────┐        ┌───────────────────────────────────────────────────────┐
+ │ Driver Android   │ HTTPS  │  GASCO Linux VM (Docker Compose)                       │
+ │ app (Flutter)    ├───────►│                                                        │
+ │ - camera capture │        │  ┌──────────┐   ┌──────────────────────────────────┐   │
+ │ - offline queue  │        │  │ Reverse  │   │ API service (FastAPI)            │   │
+ │   (SQLite)       │        │  │ proxy    ├──►│  modules:                        │   │
+ └──────────────────┘        │  │ (nginx)  │   │   auth · users · fleet ·         │   │
+                             │  │  TLS     │   │   transactions · validation ·    │   │
+ ┌──────────────────┐ HTTPS  │  │          │   │   consumption · attachments ·    │   │
+ │ Web app (React)  ├───────►│  │ serves   │   │   ocr · analytics · reports ·    │   │
+ │ - admin/desktop  │        │  │ web SPA  │   │   alerts · audit                 │   │
+ │ - verification   │        │  └──────────┘   └──────┬──────────────┬────────────┘   │
+ │ - mgmt dashboard │        │                        │              │                │
+ └──────────────────┘        │               ┌────────▼───────┐ ┌───▼─────────────┐  │
+                             │               │ PostgreSQL     │ │ Worker process  │  │
+                             │               │ - data         │◄┤ (same codebase) │  │
+                             │               │ - job queue    │ │ - OCR           │  │
+                             │               │ - audit log    │ │ - anomaly scans │  │
+                             │               └────────────────┘ │ - report export │  │
+                             │               ┌────────────────┐ │ - email digests │  │
+                             │               │ File storage   │◄┘                 │  │
+                             │               │ (photos, PDFs) │ └─────────────────┘  │
+                             │               └────────────────┘                      │
+                             │   nightly backup ──► GASCO backup target               │
+                             └───────────────────────────────────────────────────────┘
+```
+
+**Why a modular monolith:** one deployable API + one worker, sharing one codebase and one database. At pilot scale, microservices would only add operational cost. Modules talk through explicit service interfaces (not each other's tables), so a module such as OCR or analytics can later be split out without a rewrite.
+
+### Module boundaries (backend)
+
+| Module | Responsibility |
+|---|---|
+| `auth` | Login, tokens, password policy, device registration; OIDC-ready |
+| `users` | Users, roles, permissions |
+| `fleet` | Departments, operational areas, vehicles, drivers, vehicle–driver assignments |
+| `transactions` | Fuel transactions lifecycle (draft → submitted → verified/rejected), corrections |
+| `validation` | Synchronous checks at submission (odometer, tank capacity, price, duplicates) |
+| `consumption` | Full-to-full consumption segments, cost/km, efficiency |
+| `attachments` | Photo upload, hashing, storage abstraction |
+| `ocr` | OCR provider interface, extraction, confidences |
+| `analytics` | Anomaly rules, statistical baselines, insights |
+| `alerts` | Alert cases, review workflow, notifications |
+| `reports` | Aggregations, Excel/PDF export |
+| `audit` | Append-only change log for every write |
+
+### Key design decisions
+
+1. **Originals are never overwritten.** For each transaction the system keeps three layers: what OCR read, what the driver submitted, and what the verifier approved. Corrections create audit entries with before/after values and a mandatory reason.
+2. **Idempotent offline sync.** The mobile app generates a UUID per transaction on the phone. Resubmitting the same UUID returns the existing record instead of creating a duplicate.
+3. **In-app camera only for evidence photos.** Picking from the gallery is disabled for receipt and odometer photos, to reduce photo reuse. Each image gets a SHA-256 hash and a perceptual hash so re-submitted or near-identical photos can be detected. Capture time and device ID are recorded.
+4. **Consumption uses the full-to-full method.** Efficiency is only computed between two full-tank fills. Partial fills add their liters to the open segment. Per-fill "consumption" figures are misleading, so the system does not produce them.
+5. **Rules first, statistics second, ML only with data.** Pilot data (~1,000 fills) is too small for reliable ML models. Anomaly detection uses explainable rules plus per-vehicle robust statistics (median/MAD). Every alert states which rule fired and why.
+6. **Humans decide.** Alerts are review cases, never automatic sanctions (automatic disciplinary decisions are excluded).
+7. **Time handling.** Store `timestamptz` in UTC and display in `Africa/Cairo`. Egypt observes daylight-saving time again, so fixed UTC+2 offsets must not be used.
+8. **Money and quantities as decimals.** Use `NUMERIC`, never floating point. Odometer readings are whole kilometres.
+9. **Storage behind an interface.** The pilot uses a filesystem volume; an S3-compatible backend (e.g. MinIO) can be swapped in without code changes elsewhere.
+10. **Postgres-backed job queue.** OCR, scans and exports run in a worker using a Postgres-based queue, so the pilot needs no Redis or message broker.
+
+## 3. Hosting: cloud vs self-hosted
+
+| Criterion | Firebase / public SaaS | Public cloud IaaS in-region | **Self-hosted on GASCO VM (recommended)** |
+|---|---|---|---|
+| Data residency (Law 151/2020, internal policy) | Data stored outside Egypt; transfer licence likely needed | Depends on provider having an approved region; verify | Data stays in GASCO |
+| Government/energy-sector IT approval | Hard; third-party processor | Medium | Easiest |
+| Speed to start | Fastest | Medium | Medium (needs a VM + network access for phones) |
+| Data model fit | NoSQL (Firestore) is weak for relational integrity, reporting and constraints | Any | PostgreSQL |
+| Vendor lock-in | High (Auth, Firestore, Functions APIs) | Low–medium | None |
+| Ops burden | Lowest | Medium | GASCO IT does backups and patching |
+| Cost (pilot) | Low | Low–medium | Near zero if VM exists |
+| Mobile reachability | Internet by default | Internet by default | **Needs a route for phones**: VPN, APN, or a controlled DMZ endpoint |
+
+**Recommendation:** self-host on a GASCO Linux VM using Docker Compose. Because the stack is containerized and uses only standard components, it can move to a private or in-country cloud later without a rewrite.
+
+**Main constraint:** drivers' phones must be able to reach the API from outside the office. Options, in order of preference:
+1. Company mobile VPN or MDM-managed per-app VPN.
+2. A reverse proxy in the GASCO DMZ with TLS, rate limiting and an allow-list.
+3. A private APN from the mobile operator.
+
+This must be agreed with GASCO IT before Phase 6 (pilot release). **[DECISION]**
+
+## 4. Recommended technology stack
+
+| Layer | Choice | Why | Alternative considered |
+|---|---|---|---|
+| Backend language/framework | **Python 3.12 + FastAPI** | Analytics, OCR and data tooling are native to Python, so the API and analytics share one language. OpenAPI docs are generated automatically. Typed with Pydantic. | .NET 8 + SQL Server fits a Microsoft-standard IT estate well but has weaker OCR and analytics libraries. **[DECISION]** if GASCO mandates .NET. |
+| ORM / migrations | SQLAlchemy 2 + Alembic | Mature; versioned schema migrations | — |
+| Database | **PostgreSQL 16** | Strong integrity features (check and exclusion constraints, partial unique indexes), JSONB, window functions for analytics; free | SQL Server / Oracle if mandated by GASCO |
+| Background jobs | Postgres-backed queue (e.g. Procrastinate) | No extra infrastructure | Celery + Redis (more parts) |
+| Web app (admin "desktop" + dashboard) | **React + TypeScript + Vite**, Mantine UI (RTL support), TanStack Query, Apache ECharts | Fits data-heavy tables and charts; runs in any browser with nothing to install; Arabic RTL supported | Installed desktop app (Electron/WPF): see §5 |
+| Mobile driver app | **Flutter (Android first)**, Riverpod, go_router, drift (SQLite), `camera` plugin | Native camera control, reliable offline storage, good performance on low-end Android, matches the team's existing Riverpod/go_router experience | React + Capacitor (what the old APK used; one language with the web app but weaker offline/camera). **[DECISION]** |
+| OCR | **Self-hosted engine selected by evaluation in Phase 7**: PaddleOCR (Arabic + English) and Tesseract (`ara+eng`) are the candidates | Data stays in-house; selection is based on measured accuracy on real GASCO receipts | Cloud OCR (Azure/Google): likely more accurate, but sends receipts outside; only for an anonymized benchmark, with approval |
+| Reports | openpyxl (Excel), WeasyPrint (PDF, Arabic shaping) | Server-side, consistent output | — |
+| Auth | Local accounts with argon2id hashing, short-lived JWT access tokens, rotating refresh tokens, RBAC | Self-contained for the pilot | OIDC to Active Directory / Entra ID later (designed for, not built) |
+| Reverse proxy | nginx with TLS | Standard and well understood by IT teams | Caddy |
+| Deployment | Docker Compose on Ubuntu LTS VM | Simple, reproducible, portable | Kubernetes: unjustified at this scale |
+| CI | GitHub Actions (lint, type-check, tests) | Already on Git | GitLab CI if GASCO hosts Git |
+| Logging | Structured JSON logs with request IDs, plus an audit table | Debugging and traceability | — |
+
+**Development environment (Windows):** Docker Desktop (WSL2 backend), Python 3.12, Node LTS, Flutter SDK + Android Studio. Commands in this repo's docs use PowerShell 5.1 syntax.
+
+## 5. Interpretation of "Desktop Application" **[DECISION]**
+
+The brief lists a *Desktop Application* (administration) and a *Management Dashboard*. The recommendation is to build both as **one browser-based web app with role-based views**, not an installed desktop program:
+- Nothing to install or update on office PCs; one codebase.
+- Admin, verification and dashboard screens share login, data and components.
+- If an installed app is required later, the same web app can be wrapped (e.g. Tauri/Electron) with little effort.
+
+## 6. Roles and access (pilot)
+
+| Role | Capabilities |
+|---|---|
+| Driver | Submit own fuel transactions for assigned vehicles; view own history |
+| Fleet Supervisor | Verify, correct and reject transactions in their area; review alerts; view area dashboard |
+| Fleet Administrator | Manage vehicles, drivers, departments, assignments, fuel prices, rule thresholds |
+| Manager (read-only) | Dashboards and reports across permitted departments |
+| Auditor (read-only) | All data, including audit log; cannot edit |
+| System Administrator | Users, roles, system settings; no business data edits by default |
+
+## 7. Security baseline
+
+- TLS for every connection; HSTS; no cleartext HTTP (the old prototype allowed cleartext).
+- argon2id passwords, lockout after repeated failures, password policy; optional driver PIN plus device binding.
+- RBAC checked server-side on every endpoint, with data scoped to department/area.
+- Input validation at the API boundary (Pydantic) and in the database (constraints).
+- Image uploads: type and size checks, re-encoding, EXIF stripped from served copies (originals kept privately), files never served from a public path.
+- Append-only audit log for all writes.
+- Secrets stored in environment files outside Git.
+- Target: OWASP ASVS Level 2 for the pilot release.
+- Nightly encrypted backups of the database and photo volume; restore tested before go-live.
+
+## 8. Integration readiness (not built in the pilot)
+
+- REST API with a versioned OpenAPI spec (`/api/v1`), so ERP, GPS or other GASCO systems can integrate.
+- Every master record has a stable `external_ref` column to map ERP/HR codes.
+- CSV import/export for vehicles, drivers and fuel-card statements as the first, lowest-risk integration path.
+- OIDC hook points for Active Directory single sign-on.
+
+## 9. Implementation notes (as built)
+
+### Phase 1 (2026-11-30)
+
+| Topic | As built | Differs from Phase 0 proposal? |
+|---|---|---|
+| Repo layout | `backend/` (FastAPI, Alembic, tests, `scripts/`), `web/` (React + nginx config), `mobile/` (Flutter), `docs/`, `.github/workflows/` | `infra/` not needed yet: the nginx config lives in `web/nginx/` because the web image bundles nginx and the built SPA |
+| Compose services | `db` (Postgres 16), `migrate` (one-shot `alembic upgrade head`), `api` (FastAPI dev server with reload), `web` (nginx + built SPA, proxies `/api`) | **Worker deferred to Phase 7**: nothing needs background jobs yet, so it isn't added as an idle placeholder |
+| Ports | Only `web` is published, on `127.0.0.1:8080`. Postgres is not exposed to the host | — |
+| Fuel units | `quantity` + `unit` (`L` / `m3`) and `secondary_fuel_type` on vehicles | **Yes**: added because GASCO vehicles may run on CNG (sold per m³) or be bi-fuel |
+| Toolchain | Python, Node and Flutter run in Docker containers; the host needs only Docker Desktop | Dev-only convenience; no product impact |
+| Python | 3.12 in containers (`requires-python >=3.12,<3.13`). The host's Python 3.14 is not used | — |

@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to this project are documented here. Format based on [Keep a Changelog](https://keepachangelog.com/).
+
+## [Unreleased]
+
+### Added — Phase 1 (2026-11-30)
+- Backend (FastAPI, Python 3.12): settings, JSON logging with request IDs, `/api/v1/health`, OpenAPI at `/api/docs`.
+- Database migration `0001_initial_schema` (PostgreSQL 16): departments, operational areas, users, driver profiles, devices, refresh tokens, vehicles, vehicle assignments, stations, fuel prices, fuel transactions, attachments, audit log. Integrity rules are enforced in the database.
+- Dev seed script with fake demo data.
+- Web app shell (React + TypeScript + Mantine): Arabic/RTL by default with English switch, system status card; served by nginx, which also proxies the API.
+- Flutter driver-app scaffold (Arabic-first, RTL), with the Android platform generated (`com.gasco.fueltrack_driver`, label "GASCO FuelTrack").
+- Docker Compose dev stack, CI workflow (backend, web and mobile jobs), pre-commit config, `docs/SETUP.md`.
+- 41 backend tests, 4 web tests and 2 mobile widget tests.
+
+### Changed — Phase 1
+- Schema: `quantity` + `unit` (L/m³) replaces `liters`; vehicles gain `secondary_fuel_type` and `cng_capacity_m3` (CNG support).
+- Background worker deferred from Phase 1 to Phase 7.
+
+### Added — Phase 0 (2026-11-30)
+- `CLAUDE.md`: standing session rules (brief §4 Phase Execution Rules, §7 Quality Standards, §10 Context).
+- `PROJECT_PLAN.md`: assessment, functional and non-functional requirements, 11-phase roadmap, risks, open decisions.
+- `ARCHITECTURE.md`: proposed self-hosted modular-monolith architecture, technology stack, hosting trade-offs, security baseline.
+- `DATABASE_SCHEMA.md`: proposed PostgreSQL schema.
+- `DEVELOPMENT_LOG.md`, `TESTING_REPORT.md`, `CHANGELOG.md`.

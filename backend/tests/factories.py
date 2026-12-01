@@ -1,0 +1,98 @@
+"""Minimal builders for valid records. Each returns a flushed ORM object."""
+
+import uuid
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.models import (
+    Department,
+    DriverProfile,
+    FuelTransaction,
+    OperationalArea,
+    Station,
+    User,
+    Vehicle,
+)
+
+
+def _suffix() -> str:
+    return uuid.uuid4().hex[:8]
+
+
+def department(db: Session, **kw: Any) -> Department:
+    obj = Department(code=f"D-{_suffix()}", name_ar="إدارة", name_en="Dept", **kw)
+    db.add(obj)
+    db.flush()
+    return obj
+
+
+def area(db: Session, **kw: Any) -> OperationalArea:
+    obj = OperationalArea(code=f"A-{_suffix()}", name_ar="منطقة", name_en="Area", **kw)
+    db.add(obj)
+    db.flush()
+    return obj
+
+
+def user(db: Session, role: str = "driver", **kw: Any) -> User:
+    obj = User(employee_no=f"E-{_suffix()}", full_name_ar="موظف تجريبي", role=role, **kw)
+    db.add(obj)
+    db.flush()
+    return obj
+
+
+def driver(db: Session) -> DriverProfile:
+    obj = DriverProfile(user_id=user(db).id)
+    db.add(obj)
+    db.flush()
+    return obj
+
+
+def vehicle(db: Session, **kw: Any) -> Vehicle:
+    fields: dict[str, Any] = {
+        "plate_no": f"TEST-{_suffix()}",
+        "make": "Toyota",
+        "model": "Hilux",
+        "fuel_type": "diesel",
+        "tank_capacity_l": Decimal("80"),
+        "department_id": department(db).id,
+        "area_id": area(db).id,
+    }
+    fields.update(kw)
+    obj = Vehicle(**fields)
+    db.add(obj)
+    db.flush()
+    return obj
+
+
+def station(db: Session) -> Station:
+    obj = Station(name=f"Station {_suffix()}")
+    db.add(obj)
+    db.flush()
+    return obj
+
+
+def transaction(db: Session, veh: Vehicle | None = None, **kw: Any) -> FuelTransaction:
+    veh = veh or vehicle(db)
+    fields: dict[str, Any] = {
+        "client_uuid": uuid.uuid4(),
+        "vehicle_id": veh.id,
+        "submitted_by": user(db).id,
+        "source": "mobile",
+        "fueled_at": datetime(2026, 11, 1, 8, 0, tzinfo=UTC),
+        "odometer_km": 10_000,
+        "quantity": Decimal("40.00"),
+        "unit": "L",
+        "unit_price": Decimal("15.250"),
+        "total_amount": Decimal("610.00"),
+        "fuel_type": veh.fuel_type,
+        "fill_type": "full",
+        "payment_method": "fuel_card",
+    }
+    fields.update(kw)
+    obj = FuelTransaction(**fields)
+    db.add(obj)
+    db.flush()
+    return obj
