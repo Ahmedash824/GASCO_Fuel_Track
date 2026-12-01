@@ -42,13 +42,15 @@ audit_log, refresh_tokens, devices, jobs (queue)
 
 ### Identity
 
-**users**: `id`, `employee_no` (unique), `full_name_ar`, `full_name_en`, `email` (unique, nullable), `phone`, `password_hash` (nullable = no password set yet; cannot log in), `role` (enum: driver, supervisor, fleet_admin, manager, auditor, sys_admin), `department_id`, `area_id` (nullable; scope for supervisors), `status` (active/locked/inactive), `failed_logins`, `last_login_at`, `must_change_password`, `external_ref`.
+**users**: `id`, `employee_no` (unique), `full_name_ar`, `full_name_en`, `email` (unique, nullable), `phone`, `password_hash` (nullable = no password set yet; cannot log in), `role` (enum: driver, supervisor, fleet_admin, manager, auditor, sys_admin), `department_id`, `area_id` (nullable; scope for supervisors), `status` (active/locked/inactive; `locked` = administrator lock), `failed_logins`, `locked_until` (temporary lockout after repeated failures), `token_version` (embedded in access tokens; incremented to invalidate them), `password_changed_at`, `last_login_at`, `must_change_password`, `external_ref`. *(Phase 2: `locked_until`, `token_version`, `password_changed_at`.)*
 
 **driver_profiles**: `id`, `user_id` (unique) → users, `license_no`, `license_expiry`, `status`.
 
-**devices**: `id`, `user_id`, `device_fingerprint`, `platform`, `app_version`, `registered_at`, `revoked_at`.
+**devices**: `id`, `user_id`, `device_fingerprint` (random per-install ID from the app, not a hardware ID; unique per user), `platform`, `app_version`, `registered_at`, `last_seen_at`, `revoked_at`. *(Phase 2: `last_seen_at`, unique (`user_id`, `device_fingerprint`).)*
 
-**refresh_tokens**: `id`, `user_id`, `device_id`, `token_hash`, `expires_at`, `revoked_at`, `replaced_by`.
+**refresh_tokens**: `id`, `user_id`, `device_id` (null = web session), `family_id` (one per login; re-use of a rotated token revokes the family), `token_hash` (SHA-256; the token itself is never stored), `expires_at`, `revoked_at`, `replaced_by`. *(Phase 2: `family_id`.)*
+
+Migrations: `0001_initial_schema` (Phase 1), `0002_auth` (Phase 2).
 
 ### Fleet
 

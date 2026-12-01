@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Release builds call the FuelTrack API (the template only grants this in debug). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="GASCO FuelTrack"
         android:name="${applicationName}"

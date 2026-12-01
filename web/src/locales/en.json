@@ -6,9 +6,16 @@
   "language": {
     "switch": "Change language"
   },
+  "nav": {
+    "home": "Home",
+    "users": "Users",
+    "account": "Account",
+    "changePassword": "Change password",
+    "logout": "Sign out"
+  },
   "home": {
-    "welcome": "Welcome to FuelTrack",
-    "foundation": "This is the foundation build (Phase 1). Screens are added in later phases."
+    "welcome": "Welcome, {{name}}",
+    "intro": "Fuel transaction screens are added in later phases."
   },
   "status": {
     "title": "System status",
@@ -19,5 +26,145 @@
     "api": "API server",
     "database": "Database",
     "version": "Version"
+  },
+  "login": {
+    "title": "Sign in",
+    "employeeNo": "Employee number",
+    "password": "Password",
+    "submit": "Sign in",
+    "driversUseApp": "Drivers sign in from the FuelTrack mobile app."
+  },
+  "password": {
+    "forcedTitle": "Set a new password",
+    "forcedIntro": "Your password was set by an administrator. Choose your own password to continue.",
+    "title": "Change password",
+    "current": "Current password",
+    "new": "New password",
+    "confirm": "Repeat new password",
+    "mismatch": "The passwords do not match",
+    "policy": "At least 12 characters. Passphrases and Arabic text are welcome. Must not contain your employee number.",
+    "submit": "Save password",
+    "changed": "Password changed. Other devices have been signed out."
+  },
+  "roles": {
+    "driver": "Driver",
+    "supervisor": "Fleet supervisor",
+    "fleet_admin": "Fleet administrator",
+    "manager": "Manager",
+    "auditor": "Auditor",
+    "sys_admin": "System administrator"
+  },
+  "userStatus": {
+    "active": "Active",
+    "locked": "Locked",
+    "inactive": "Inactive",
+    "temporarilyLocked": "Temporarily locked"
+  },
+  "users": {
+    "title": "Users",
+    "search": "Search by number, name or email",
+    "allRoles": "All roles",
+    "allStatuses": "All statuses",
+    "create": "New user",
+    "empty": "No users found",
+    "total": "{{count}} users",
+    "col": {
+      "employeeNo": "Employee no.",
+      "name": "Name",
+      "role": "Role",
+      "department": "Department",
+      "status": "Status",
+      "lastLogin": "Last sign-in"
+    },
+    "actions": {
+      "menu": "Actions",
+      "edit": "Edit",
+      "resetPassword": "Reset password",
+      "lock": "Lock account",
+      "unlock": "Unlock account",
+      "devices": "Devices"
+    },
+    "form": {
+      "createTitle": "New user",
+      "editTitle": "Edit user",
+      "employeeNo": "Employee number",
+      "nameAr": "Full name (Arabic)",
+      "nameEn": "Full name (English)",
+      "email": "Email",
+      "phone": "Phone",
+      "role": "Role",
+      "department": "Department",
+      "area": "Operational area",
+      "status": "Status",
+      "initialPassword": "One-time password",
+      "initialPasswordHint": "Give this to the user. They must change it at first sign-in.",
+      "generate": "Generate",
+      "save": "Save",
+      "cancel": "Cancel",
+      "required": "Required"
+    },
+    "reset": {
+      "title": "Reset password",
+      "intro": "The user is signed out everywhere and must choose a new password at next sign-in.",
+      "submit": "Reset password",
+      "done": "Password reset. Give the one-time password to the user."
+    },
+    "lock": {
+      "title": "Lock account",
+      "reason": "Reason (kept in the audit log)",
+      "submit": "Lock account",
+      "done": "Account locked and signed out everywhere."
+    },
+    "unlocked": "Account unlocked.",
+    "saved": "Saved.",
+    "created": "User created."
+  },
+  "devices": {
+    "title": "Registered devices",
+    "empty": "No devices registered. Drivers register their phone at first sign-in in the app.",
+    "platform": "Platform",
+    "appVersion": "App version",
+    "registered": "Registered",
+    "lastSeen": "Last seen",
+    "state": "State",
+    "active": "Active",
+    "revoked": "Revoked",
+    "revoke": "Revoke",
+    "revokeReason": "Reason for revoking (e.g. phone lost)",
+    "revoked_done": "Device revoked. It is signed out and can no longer sign in."
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "network": "Cannot reach the server. Check the connection.",
+    "validation_error": "Some fields are invalid.",
+    "invalid_credentials": "Incorrect employee number or password.",
+    "account_locked": "This account is locked. Try again later or contact your administrator.",
+    "account_inactive": "This account is inactive. Contact your administrator.",
+    "device_required": "Drivers must sign in from the FuelTrack mobile app.",
+    "device_revoked": "This device has been revoked.",
+    "invalid_current_password": "The current password is incorrect.",
+    "password_unchanged": "The new password must be different from the current one.",
+    "weak_password": "The password does not meet the policy.",
+    "password_change_required": "You must change your password first.",
+    "forbidden": "You do not have permission for this action.",
+    "user_not_found": "User not found.",
+    "device_not_found": "Device not found.",
+    "employee_no_taken": "This employee number is already registered.",
+    "email_taken": "This email is already in use.",
+    "department_required": "A department is required for this role.",
+    "area_required": "An operational area is required for supervisors.",
+    "unknown_department": "Unknown or inactive department.",
+    "unknown_area": "Unknown or inactive area.",
+    "cannot_modify_self": "You cannot lock, deactivate or change the role of your own account.",
+    "last_admin": "This is the last active system administrator.",
+    "use_change_password": "Use “Change password” for your own account.",
+    "use_lock_endpoint": "Use “Lock account” to lock a user.",
+    "user_inactive": "The account is inactive.",
+    "password": {
+      "too_short": "It is too short.",
+      "too_long": "It is too long.",
+      "too_common": "It is too common.",
+      "contains_employee_no": "It contains the employee number."
+    }
   }
 }

@@ -1,10 +1,13 @@
 """Application settings, loaded from environment variables (see ../.env.example)."""
 
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, PostgresDsn
+from pydantic import Field, PostgresDsn, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Used only outside production so a fresh checkout runs without configuration.
+DEV_JWT_SECRET = "dev-only-insecure-jwt-secret-change-me-0000"  # noqa: S105
 
 
 class Settings(BaseSettings):
@@ -17,6 +20,28 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # Display timezone. Storage is always UTC (timestamptz).
     display_timezone: str = "Africa/Cairo"
+
+    # --- Authentication (Phase 2) ---
+    jwt_secret: str = DEV_JWT_SECRET
+    access_token_minutes: int = Field(default=15, ge=1, le=60)
+    refresh_token_days_web: int = Field(default=7, ge=1, le=90)
+    refresh_token_days_mobile: int = Field(default=30, ge=1, le=90)
+    password_min_length: int = Field(default=12, ge=8, le=64)
+    max_failed_logins: int = Field(default=5, ge=3, le=20)
+    lockout_minutes: int = Field(default=15, ge=1, le=1440)
+
+    @model_validator(mode="after")
+    def _production_secrets(self) -> Self:
+        if self.environment == "production" and (
+            self.jwt_secret == DEV_JWT_SECRET or len(self.jwt_secret) < 32
+        ):
+            raise ValueError("FUELTRACK_JWT_SECRET must be set to 32+ random characters")
+        return self
+
+    @property
+    def secure_cookies(self) -> bool:
+        """Refresh cookie gets the Secure flag everywhere except local HTTP development."""
+        return self.environment == "production"
 
 
 @lru_cache

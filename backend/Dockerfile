@@ -14,7 +14,8 @@ COPY pyproject.toml ./
 RUN mkdir app && touch app/__init__.py && pip install -e ".[dev]" && rm -rf app
 COPY . .
 USER fueltrack
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+# The API is only reachable through nginx, so its X-Forwarded-For is trusted (client IP in audit log).
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--proxy-headers", "--forwarded-allow-ips=*"]
 
 # --- prod: runtime dependencies only, non-root ---
 FROM base AS prod

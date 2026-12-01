@@ -111,3 +111,114 @@ Backend checks re-run on 2026-12-01: still ✅ (41 passed, 97%, lint/format/mypy
 
 ### Known warnings
 - `StarletteDeprecationWarning` from FastAPI's TestClient import (third-party, not our code). Revisit when upgrading FastAPI.
+
+## Phase 2 (2026-12-01): Authentication, Authorization & Users
+
+All checks run on the development machine inside containers (same images as Phase 1).
+
+### Summary
+
+| Suite | Result |
+|---|---|
+| Backend: `ruff check`, `ruff format --check`, `mypy app scripts` (strict) | ✅ clean |
+| Backend: `pytest --cov=app --cov=scripts` | ✅ **226 passed**, 0 failed; coverage **95%** (Phase 1: 41 tests) |
+| Web: ESLint, `tsc`, Vitest | ✅ **25 passed** (Phase 1: 4) |
+| Web: production build | ✅ JS 678 kB / **208 kB gzipped** (Phase 1: 115 kB gzipped; see Known issues) |
+| Mobile: `dart format`, `flutter analyze`, `flutter test` | ✅ no issues; **18 passed** (Phase 1: 2) |
+| Mobile: `flutter build apk --debug` | ✅ built |
+
+### Backend tests added
+
+- **`test_security.py` (22, unit):**
+  - argon2id hash format and salt;
+  - garbage or missing hash;
+  - password policy (too short, too long, common, contains employee number; passphrases and Arabic accepted);
+  - JWT round trip;
+  - JWT rejection: expired, tampered, foreign secret, `alg=none`, wrong type, issuer or subject, missing claims;
+  - refresh tokens random and stored hashed;
+  - production refuses the dev JWT secret.
+- **`test_auth_api.py` (36):**
+  - Web login: httpOnly, SameSite=Strict, path-scoped cookie; no refresh token in body; `no-store`.
+  - Mobile login: refresh token in body; device registered once.
+  - Drivers without a device rejected.
+  - Unknown user and wrong password give identical responses.
+  - **Brute-force lockout:** 5 failures → 423 even with the correct password; works again after expiry; counter reset.
+  - Admin-locked and inactive accounts rejected.
+  - Revoked device cannot sign in, and its live token dies.
+  - Refresh rotation.
+  - **Refresh-token reuse:** replaying a rotated token revokes the whole session, while other phones' sessions survive.
+  - Cookie refresh; failed refresh clears the cookie.
+  - Expired token rejected; refresh fails after a lock.
+  - Logout revokes and is idempotent.
+  - Locking takes effect on a live access token.
+  - **Forced password change** blocks every other endpoint; afterwards old tokens and the old password stop working.
+  - Changing the password signs out other phones.
+  - Change-password error cases.
+  - **Audit log never contains passwords, tokens or hashes.**
+- **`test_users_api.py` (29):**
+  - Create: normalisation, audit, driver profile, no secrets in the response.
+  - Created user is forced to change password.
+  - Rule violations: weak password, missing department or area, unknown department.
+  - Input validation; duplicate employee number and email (case-insensitive).
+  - **Fleet admin limited to drivers in own department:** cannot create or promote other roles, move a driver to another department, or touch colleagues; drivers in other departments are invisible.
+  - **Scoping per role,** with unscoped staff failing closed.
+  - Search, filters, pagination.
+  - Before/after audit on edit.
+  - Role change and deactivation invalidate tokens; **unchanged fields do not**.
+  - Self-protection; **last-admin protection**.
+  - Lock (reason required) and unlock.
+  - Admin reset forces a change and ends sessions.
+  - Device list and revoke (refresh tokens die; other department → 404).
+- **`test_permission_matrix.py` (93):**
+  - Every route is in the matrix.
+  - **Every non-public route returns 401 without a token** (13 routes).
+  - **6 roles × 13 endpoints = 78 access checks.**
+  - The role-permission table is pinned.
+- **`test_create_admin.py` (4):** first admin created and can sign in; refused if an admin exists, if the password is weak, or if the employee number is taken.
+- **`test_migrations.py`:** **new check that constraint names in the database match the models.**
+
+### Proving the tests catch regressions (mutation checks)
+
+Each protection was broken on purpose in a throw-away copy of the code (host files untouched) and the suites were run:
+
+| Deliberate break | Result |
+|---|---|
+| Supervisors granted `users:manage` | ❌ then ✅: **not caught at first.** The service layer still blocked it (defence in depth), so HTTP behaviour was unchanged. Added `test_role_permission_table_is_pinned`; now 1 failure |
+| Refresh-token reuse detection removed | 1 failure (caught) |
+| Lockout removed | 1 failure (caught) |
+| `token_version` check removed | 3 failures (caught) |
+| `/departments` route left without authentication | 4 failures (caught) |
+| Migration constraint named with the convention prefix twice | 2 failures (caught by the new constraint-name test) |
+
+### Integration (running stack, through nginx on :8080)
+
+| Check | Result |
+|---|---|
+| `alembic upgrade head` on the dev DB | ✅ 0001 → 0002 |
+| Anonymous `GET /api/v1/users` | ✅ 401 |
+| Web login `DEMO-ADMIN` | ✅ 200; cookie `HttpOnly; Max-Age=604800; Path=/api/v1/auth; SameSite=strict`; `refresh_token: null` in body; `Cache-Control: no-store`; security headers present |
+| Admin lists users / supervisor lists users | ✅ 8 users / only the 4 in the supervisor's area |
+| Supervisor `POST /users` | ✅ 403 |
+| Driver web login / mobile login | ✅ 403 `device_required` / 200 |
+| Cookie refresh, logout, refresh after logout | ✅ 200, 204, 401 |
+| Audit rows carry client IP and request ID | ✅ (`--proxy-headers` added to the dev API) |
+| `scripts.create_admin` on a throw-away database | ✅ weak password refused (exit 1); admin created with argon2id hash + audit row; second run refused |
+| Screenshots with headless Chromium | ✅ 8 screenshots in `docs/screenshots/phase2/` (demo data only) |
+
+### Bugs found and fixed during Phase 2 verification
+
+1. **Every user edit signed the user out everywhere.** The web form re-sends role, department and area, and the service treated "key present" as "changed". Now only real value changes count. Regression test added.
+2. **Forced password change landed on the wrong page.** After saving, the guard still saw the old user state, and the redirect chain ended on the in-shell password page instead of home. Fixed in the router; covered by a web test.
+3. **Migration 0002 created `ck_users_ck_users_token_version_non_negative`.** Alembic applied the naming convention to a name that already had the prefix. Autogenerate does not compare constraint names, so the drift test passed. Fixed the migration, re-migrated the dev DB, and added a constraint-name test.
+4. **The Android release build had no `INTERNET` permission.** The Flutter template only adds it to the debug/profile manifests, so a release APK could not reach the API. Added to the main manifest.
+5. Test harness: a `db.rollback()` inside the app (after a rejected request) also erased fixture data. Fixed in `conftest.py`, which now commits fixtures into the outer, always-rolled-back transaction before each request.
+6. Route discovery in the matrix test returned nothing on FastAPI 0.165 (included routers are nested lazily). It now reads the OpenAPI spec, with an assertion that discovery found routes.
+
+### Not verified
+
+| Item | Reason | Next step |
+|---|---|---|
+| Mobile app on a real phone/emulator against the live API | No device or emulator on this machine. Mobile flows are covered by widget tests with a scripted backend | Phase 5 device tests |
+| `flutter_secure_storage` on a real device | Plugin needs Android; unit tests use an in-memory store | Phase 5 |
+| GitHub Actions CI | Repository still has no remote | First push |
+| Cross-tab web refresh race | Two browser tabs refreshing at the same moment could trigger reuse detection and sign both out. Within one tab, refreshes are de-duplicated (tested) | Monitor in pilot; add a short grace window if seen |

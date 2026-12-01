@@ -4,7 +4,7 @@ Tests run against a real PostgreSQL (the compose `db` service) in throw-away dat
 because most integrity rules live in the database (CHECK, EXCLUDE, triggers).
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
 from alembic import command
@@ -16,7 +16,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.db import get_db
+from app.core.security import create_access_token
 from app.main import create_app
+from app.models import User
 
 TEST_DB = "fueltrack_test"
 
@@ -85,6 +87,26 @@ def db(engine: Engine) -> Iterator[Session]:
 @pytest.fixture
 def client(db: Session) -> Iterator[TestClient]:
     app = create_app()
-    app.dependency_overrides[get_db] = lambda: db
+
+    def _get_db() -> Iterator[Session]:
+        # Release data the test set up into the outer (always rolled-back) transaction, so a
+        # db.rollback() inside the app after a rejected request does not erase the fixtures.
+        db.commit()
+        yield db
+
+    app.dependency_overrides[get_db] = _get_db
     with TestClient(app) as c:
         yield c
+
+
+def bearer(user: User) -> dict[str, str]:
+    """Authorization header for `user`, minted directly (no login round-trip)."""
+    token, _ = create_access_token(
+        user_id=user.id, role=user.role, token_version=user.token_version, device_id=None
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def auth() -> Callable[[User], dict[str, str]]:
+    return bearer

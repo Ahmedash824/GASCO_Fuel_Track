@@ -170,3 +170,24 @@ The brief lists a *Desktop Application* (administration) and a *Management Dashb
 | Fuel units | `quantity` + `unit` (`L` / `m3`) and `secondary_fuel_type` on vehicles | **Yes**: added because GASCO vehicles may run on CNG (sold per m³) or be bi-fuel |
 | Toolchain | Python, Node and Flutter run in Docker containers; the host needs only Docker Desktop | Dev-only convenience; no product impact |
 | Python | 3.12 in containers (`requires-python >=3.12,<3.13`). The host's Python 3.14 is not used | — |
+
+### Phase 2 (2026-12-01): Authentication & authorization
+
+| Topic | As built |
+|---|---|
+| Passwords | argon2id (argon2-cffi defaults: 64 MiB, t=3). Policy: min 12 chars (configurable `FUELTRACK_PASSWORD_MIN_LENGTH`), max 128, not common, must not contain the employee number. Any characters allowed (Arabic, passphrases). Hashes are upgraded on login if parameters change |
+| Sign-in identifier | `employee_no` (case- and space-insensitive). Unknown user and wrong password return the same `invalid_credentials`, with the same argon2 cost |
+| Lockout | 5 consecutive failures → `locked_until = now + 15 min` (configurable). Separate from the administrator lock (`status = locked`). Failed counters use a row lock so parallel guesses are all counted |
+| Access token | JWT HS256, 15 min, claims `sub, role, ver, dev, typ, iss, iat, exp, jti`. Algorithm pinned on decode. Secret from `FUELTRACK_JWT_SECRET`; the app refuses to start in production with the dev secret or a secret under 32 chars |
+| Immediate revocation | Each request reloads the user: status, lock, `token_version` and (for mobile) device are checked, so lock / password reset / role change / device revocation take effect at once, not after 15 min |
+| Refresh token | 256-bit random, only SHA-256 stored. Rotated on every use; tokens from one login share a `family_id`. Re-use of a rotated token revokes the whole family (theft detection) and is audited. Lifetime 7 days (web) / 30 days (mobile), sliding |
+| Web token storage | Access token in memory only. Refresh token in an `HttpOnly; SameSite=Strict; Path=/api/v1/auth` cookie (`Secure` in production). The SPA shares one in-flight refresh between parallel requests to avoid false re-use detection |
+| Mobile token storage | Refresh token in `flutter_secure_storage` (Android Keystore). Access token in memory |
+| Device binding | Drivers can sign in only with a `device` (mobile app). The app sends a random per-install ID (no IMEI/serial/Android ID). Revoked devices cannot sign in and their live sessions end |
+| Forced password change | `must_change_password` (new accounts and admin resets) limits the user to `/auth/me` and `/auth/change-password` |
+| RBAC | `require(Permission)` dependency on every route, plus service-layer scoping and management rules. See `docs/PERMISSIONS.md` |
+| Audit | `auth.login`, `auth.login_failed` (with reason), `auth.lockout`, `auth.logout`, `auth.refresh_reuse`, `auth.password_change[_failed]`, `device.register`, `device.revoke`, `user.create/update/lock/unlock/password_reset`, `user.bootstrap_admin`. Client IP via nginx `X-Forwarded-For` (uvicorn `--proxy-headers`; the API is reachable only through nginx). No secrets in audit rows (tested) |
+| First admin | `python -m scripts.create_admin` (interactive or `--password-stdin`); refuses if any sys_admin exists |
+| OIDC readiness | Identity is behind `services/auth.py`; an OIDC login can later issue the same internal tokens. Not built (approved scope) |
+| New dependencies | Backend: `argon2-cffi`, `pyjwt`. Web: `react-router`, `@mantine/form`, `@mantine/notifications`. Mobile: `http`, `flutter_secure_storage` |
+| Android | `INTERNET` permission added to the main manifest (the template grants it only in debug). Cleartext HTTP allowed **only in debug builds** (dev stack at `http://10.0.2.2:8080`) |

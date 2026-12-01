@@ -1,6 +1,6 @@
 # GASCO FuelTrack — Project Plan
 
-Status: **Phase 1 complete and verified (backend, web, mobile); awaiting approval to start Phase 2.** Last updated: 2026-12-01.
+Status: **Phase 2 complete and verified; awaiting approval to start Phase 3.** Last updated: 2026-12-01.
 Related: `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`.
 
 ## Phase status
@@ -8,8 +8,8 @@ Related: `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`.
 | # | Phase | Status |
 |---|---|---|
 | 0 | Discovery, Requirements & Architecture | ✅ Complete, approved 2026-11-30 |
-| 1 | Foundation, Environment & Database | ✅ Complete 2026-12-01, awaiting approval to proceed |
-| 2 | Authentication, Authorization & Users | ⏸ |
+| 1 | Foundation, Environment & Database | ✅ Complete 2026-12-01, committed `c29166b` |
+| 2 | Authentication, Authorization & Users | ✅ Complete 2026-12-01, awaiting approval to proceed |
 | 3 | Fleet Master Data | ⏸ |
 | 4 | Fuel Transactions, Validation & Consumption Engine | ⏸ |
 | 5 | Driver Mobile App & Receipt Capture | ⏸ |

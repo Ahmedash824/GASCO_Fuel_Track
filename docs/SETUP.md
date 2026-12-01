@@ -18,11 +18,41 @@ Open:
 - API docs: http://localhost:8080/api/docs
 - Health: http://localhost:8080/api/v1/health
 
-Load fake demo data (optional):
+Load fake demo data (optional, development only):
 
 ```powershell
 docker compose run --rm api python -m scripts.seed_dev
 ```
+
+This creates demo accounts, all with the password `Demo-Password-2026`:
+
+| Employee no. | Role | Notes |
+|---|---|---|
+| `DEMO-ADMIN` | System administrator | |
+| `DEMO-FADMIN` | Fleet administrator | Manages drivers of the demo department |
+| `DEMO-SUP` | Fleet supervisor | Scoped to the demo area |
+| `DEMO-MGR` | Manager (read-only) | |
+| `DEMO-AUD` | Auditor (read-only) | |
+| `DEMO-D01` … `DEMO-D03` | Driver | Mobile app only (web sign-in is refused) |
+
+### First administrator (real installations)
+
+Without demo data, create the first system administrator once. The password is asked
+for interactively and is never shown or stored in shell history:
+
+```powershell
+docker compose run --rm api python -m scripts.create_admin --employee-no 12345 --name-ar "الاسم بالكامل"
+```
+
+All other accounts are then created in the web app (**Users → New user**). New users get
+a one-time password and must choose their own at first sign-in.
+
+### Secrets
+
+`FUELTRACK_JWT_SECRET` signs access tokens. It may stay empty in development (a dev-only
+secret is used). In production it is **required**: 32+ random characters, for example from
+`python -c "import secrets; print(secrets.token_urlsafe(48))"`. The API refuses to start
+in production without it.
 
 ## 2. Running checks
 
@@ -32,7 +62,7 @@ Backend (lint, formatting, types, tests with coverage). The tests need the `db` 
 docker compose up -d db
 docker compose run --rm api ruff check .
 docker compose run --rm api ruff format --check .
-docker compose run --rm api mypy app
+docker compose run --rm api mypy app scripts
 docker compose run --rm api pytest --cov=app
 ```
 
@@ -77,3 +107,6 @@ docker compose down -v       # stop and DELETE the local database volume
 | `pip ... Read timed out` during build | Slow network. Run the build again; pip retries are already set to 10 |
 | Port 8080 in use | Change `FUELTRACK_HTTP_PORT` in `.env` |
 | `set in .env` error from compose | You skipped `Copy-Item .env.example .env` |
+| Signed out after every API restart in dev | Expected if `FUELTRACK_JWT_SECRET` changed; sign in again |
+| `account_locked` after wrong passwords | 15-minute lockout; an administrator can unlock it in **Users** |
+| Mobile app (emulator) cannot reach the API | Debug builds use `http://10.0.2.2:8080`; override with `--dart-define=API_BASE_URL=...` |

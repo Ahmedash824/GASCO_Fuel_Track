@@ -5,6 +5,7 @@
 - Every value is invented. No real GASCO plates, people or prices.
 - Idempotent: records are matched on their codes/plates and skipped if present.
 - Refuses to run when FUELTRACK_ENVIRONMENT=production.
+- Every demo account (employee numbers DEMO-*) gets the password DEMO_PASSWORD below.
 """
 
 import sys
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
+from app.core.security import hash_password
 from app.models import (
     Department,
     DriverProfile,
@@ -34,6 +36,18 @@ DEMO_VEHICLES = [
     ("DEMO-1003", "Hyundai", "Elantra", 2020, "gasoline_92", "cng", "50", "8.0"),
     ("DEMO-1004", "Mitsubishi", "L200", 2019, "diesel", None, "75", "12.0"),
     ("DEMO-1005", "Nissan", "Sunny", 2023, "gasoline_92", None, "41", "7.5"),
+]
+
+# Development only. Never used outside FUELTRACK_ENVIRONMENT=development/test.
+DEMO_PASSWORD = "Demo-Password-2026"  # noqa: S105
+
+# employee_no, role, name_ar, name_en, scoped to area?
+DEMO_STAFF = [
+    ("DEMO-ADMIN", "sys_admin", "مدير النظام (تجريبي)", "System Admin (demo)", False),
+    ("DEMO-SUP", "supervisor", "مشرف الأسطول (تجريبي)", "Fleet Supervisor (demo)", True),
+    ("DEMO-FADMIN", "fleet_admin", "مسؤول الأسطول (تجريبي)", "Fleet Admin (demo)", False),
+    ("DEMO-MGR", "manager", "مدير الإدارة (تجريبي)", "Manager (demo)", False),
+    ("DEMO-AUD", "auditor", "المراجع (تجريبي)", "Auditor (demo)", False),
 ]
 
 DEMO_DRIVERS = [
@@ -83,25 +97,17 @@ def seed(db: Session) -> None:
             source_note="DEMO VALUE — not an official price",
         )
 
-    get_or_create(
-        db,
-        User,
-        {"employee_no": "DEMO-ADMIN"},
-        full_name_ar="مدير النظام (تجريبي)",
-        full_name_en="System Admin (demo)",
-        role="sys_admin",
-        department_id=dept.id,
-    )
-    get_or_create(
-        db,
-        User,
-        {"employee_no": "DEMO-SUP"},
-        full_name_ar="مشرف الأسطول (تجريبي)",
-        full_name_en="Fleet Supervisor (demo)",
-        role="supervisor",
-        department_id=dept.id,
-        area_id=area.id,
-    )
+    for emp_no, role, name_ar, name_en, in_area in DEMO_STAFF:
+        get_or_create(
+            db,
+            User,
+            {"employee_no": emp_no},
+            full_name_ar=name_ar,
+            full_name_en=name_en,
+            role=role,
+            department_id=dept.id,
+            area_id=area.id if in_area else None,
+        )
 
     drivers = []
     for emp_no, name_ar, name_en in DEMO_DRIVERS:
@@ -137,6 +143,13 @@ def seed(db: Session) -> None:
             )
         )
 
+    # Demo accounts get a known password so the dev stack can be signed into.
+    demo_hash = hash_password(DEMO_PASSWORD)
+    for user in db.scalars(select(User).where(User.employee_no.like("DEMO-%"))):
+        if user.password_hash is None:
+            user.password_hash = demo_hash
+            user.must_change_password = False
+
     start = datetime(2026, 1, 1, tzinfo=UTC)
     for veh, drv in zip(vehicles, drivers, strict=False):
         get_or_create(
@@ -156,6 +169,8 @@ def main() -> int:
     with get_sessionmaker()() as db, db.begin():
         seed(db)
     print("Demo data loaded (all values are fake).")
+    print("Demo accounts: DEMO-ADMIN, DEMO-FADMIN, DEMO-SUP, DEMO-MGR, DEMO-AUD, DEMO-D01..03")
+    print(f"Demo password: {DEMO_PASSWORD}")
     return 0
 
 

@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.core.security import hash_password
 from app.models import (
     Department,
     DriverProfile,
@@ -20,6 +21,16 @@ from app.models import (
 
 def _suffix() -> str:
     return uuid.uuid4().hex[:8]
+
+
+_HASHES: dict[str, str] = {}
+
+
+def _hash(password: str) -> str:
+    # argon2 is deliberately slow; cache per password to keep the suite fast.
+    if password not in _HASHES:
+        _HASHES[password] = hash_password(password)
+    return _HASHES[password]
 
 
 def department(db: Session, **kw: Any) -> Department:
@@ -36,8 +47,17 @@ def area(db: Session, **kw: Any) -> OperationalArea:
     return obj
 
 
-def user(db: Session, role: str = "driver", **kw: Any) -> User:
-    obj = User(employee_no=f"E-{_suffix()}", full_name_ar="موظف تجريبي", role=role, **kw)
+PASSWORD = "Correct-Horse-42"  # satisfies the password policy
+
+
+def user(db: Session, role: str = "driver", *, password: str | None = None, **kw: Any) -> User:
+    fields: dict[str, Any] = {"must_change_password": False}
+    if password is not None:
+        fields["password_hash"] = _hash(password)
+    fields.update(kw)
+    obj = User(
+        employee_no=f"E-{_suffix()}".upper(), full_name_ar="موظف تجريبي", role=role, **fields
+    )
     db.add(obj)
     db.flush()
     return obj

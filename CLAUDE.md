@@ -6,7 +6,9 @@ Full brief: `FUELTRACK_BRIEF.md`. Roadmap and current phase: `PROJECT_PLAN.md`.
 ## Current status
 
 - Phase 0: complete and approved (2026-11-30).
-- **Phase 1 (Foundation): complete and verified 2026-12-01 (backend, web, mobile incl. debug APK). Awaiting approval for Phase 2.**
+- Phase 1 (Foundation): complete, committed `c29166b` (2026-12-01).
+- **Phase 2 (Auth & Users): complete and verified 2026-12-01, not yet committed. Awaiting approval for Phase 3.**
+- Permission matrix: `docs/PERMISSIONS.md`. Every new endpoint must be added to `backend/tests/test_permission_matrix.py`.
 - Docker Desktop is a per-user install: `%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe`. Flutter image: `ghcr.io/cirruslabs/flutter:stable` (already pulled). Run `flutter pub get` before `dart format` in a fresh container.
 - Toolchain: Python, Node and Flutter run inside Docker (see `docs/SETUP.md`). Network here is slow: long downloads go in background tasks.
 - No phase after Phase 0 may start without explicit user approval.

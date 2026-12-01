@@ -87,3 +87,57 @@
 - Release builds still use the debug signing key (Flutter default). Real signing is part of Phase 6.
 
 **Status:** Phase 1 complete; awaiting approval for Phase 2. Nothing committed.
+## 2026-12-01: Phase 2: Authentication, Authorization & Users
+
+**Approval:** the user wrote "commit phase 1 then proceed to phase 2".
+- Phase 1 committed as `c29166b`, with `.gitattributes` added to keep LF line endings (Windows `core.autocrlf=true` would otherwise give Linux containers CRLF files).
+
+**Defaults chosen** (inside the approved plan; listed in the report so they can be changed):
+- Sign-in with `employee_no`.
+- Password minimum 12 characters (ASVS L2).
+- Lockout after 5 failures, for 15 minutes.
+- Access token 15 min; refresh token 7 days (web) / 30 days (mobile).
+- Drivers sign in from the mobile app only.
+- Fleet admins manage drivers of their own department only.
+- Out-of-scope users answer 404.
+
+**Built**
+- **Backend:**
+  - `core/security.py` (argon2id, policy, JWT, refresh tokens);
+  - `core/permissions.py` (role → permission table);
+  - `api/deps.py` (`authenticated`, `current_user`, `require(...)`);
+  - `services/auth.py` (login, lockout, rotation and reuse detection, logout, password changes);
+  - `services/users.py` (scoping, management rules, safety rails);
+  - `services/audit.py`;
+  - routers `auth`, `users`, `org`;
+  - migration `0002_auth`;
+  - `scripts/create_admin.py`;
+  - seed now gives demo accounts a dev password and adds one demo user per role.
+- **Web:**
+  - API client (in-memory access token, shared refresh);
+  - auth context and route guards;
+  - login, forced/voluntary change-password, home, and users pages (search, filters, pagination);
+  - create/edit, reset password with a generated one-time password, lock/unlock, devices with revoke;
+  - full Arabic/English strings.
+- **Mobile:**
+  - API client, secure token store, random install ID, session controller (restore, rotate, drivers only);
+  - login, forced change-password and home screens;
+  - Arabic/English strings;
+  - `INTERNET` permission in the main manifest;
+  - cleartext allowed in debug builds only.
+- **Docs:** `docs/PERMISSIONS.md` (permission matrix deliverable), ARCHITECTURE §9 Phase 2, DATABASE_SCHEMA identity, SETUP (demo accounts, first admin, JWT secret).
+- **CI:** `mypy app scripts`.
+
+**Bugs found and fixed** (details in TESTING_REPORT.md):
+7. Every user edit signed the user out (unchanged fields were treated as changes).
+8. The forced password change redirected to the wrong page.
+9. Migration 0002 constraint name doubled by the naming convention. Fixed, and a constraint-name test added.
+10. The Android release build lacked the `INTERNET` permission.
+11. Test-harness rollback erased fixtures. Also: the matrix route discovery broke on FastAPI 0.165, and the permission-table mutation was not caught at first (pinned-table test added).
+
+**Notes**
+- FastAPI 0.165 nests included routers (`_IncludedRouter`), so do not walk `app.routes` for route lists; use `app.openapi()["paths"]`.
+- Running `dart format` on the host-mounted mobile folder reformats files; run it before `--set-exit-if-changed`.
+- `docs/screenshots/phase2/` was captured with `mcr.microsoft.com/playwright/python:v1.55.0-noble` on the compose network (`http://web`), using demo data only.
+
+**Status:** Phase 2 complete; awaiting approval for Phase 3. Phase 2 is **not committed** (awaiting instruction).
