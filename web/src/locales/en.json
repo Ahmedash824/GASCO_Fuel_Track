@@ -15,7 +15,9 @@
     "vehicles": "Vehicles",
     "drivers": "Drivers",
     "reference": "Reference data",
-    "import": "Import"
+    "import": "Import",
+    "transactions": "Fuel transactions",
+    "rules": "Validation rules"
   },
   "home": {
     "welcome": "Welcome, {{name}}",
@@ -195,7 +197,26 @@
     "driver_not_found": "Driver not found.",
     "department_not_found": "Department not found.",
     "area_not_found": "Area not found.",
-    "station_not_found": "Station not found."
+    "station_not_found": "Station not found.",
+    "validation_failed": "Refused by the checks:",
+    "transaction_not_found": "Transaction not found.",
+    "vehicle_not_assigned": "This vehicle was not assigned to you at that time.",
+    "duplicate_receipt": "This receipt is already recorded for this station and day.",
+    "client_uuid_conflict": "This submission was already used.",
+    "version_conflict": "The record changed meanwhile. Reload it.",
+    "cannot_verify_own": "You cannot verify a record you entered yourself.",
+    "invalid_status": "Not possible in the record's current state.",
+    "has_errors": "Records with blocking problems cannot be verified.",
+    "no_changes": "Nothing was changed.",
+    "too_many_attachments": "Too many photos for one record.",
+    "unsupported_image_type": "Only JPEG, PNG or WebP photos are accepted.",
+    "corrupt_image": "The photo file is damaged.",
+    "image_too_large": "The photo is too large (maximum 10 MB).",
+    "empty_file": "The file is empty.",
+    "driver_profile_missing": "No driver profile for this account.",
+    "invalid_params": "Invalid threshold values.",
+    "rule_not_found": "Rule not found.",
+    "attachment_not_found": "Photo not found."
   },
   "fuel": {
     "gasoline_80": "Gasoline 80",
@@ -377,6 +398,195 @@
       "plate_no_digits": "Plate has no digits",
       "plate_too_many_letters": "Plate has more than 4 letters",
       "plate_too_many_digits": "Plate has more than 8 digits"
+    }
+  },
+  "flags": {
+    "FUTURE_DATE": "Time in the future",
+    "ODO_BELOW_INITIAL": "Odometer below vehicle start",
+    "ODO_ROLLBACK": "Odometer out of order",
+    "ODO_JUMP": "Odometer jump",
+    "OVER_TANK": "More than the tank holds",
+    "PRICE_MISMATCH": "Price differs from official",
+    "NO_OFFICIAL_PRICE": "No official price",
+    "TOTAL_MISMATCH": "Total ≠ quantity × price",
+    "FUEL_TYPE_MISMATCH": "Wrong fuel for vehicle",
+    "POSSIBLE_DUPLICATE": "Possible duplicate",
+    "LATE_SUBMISSION": "Submitted late",
+    "MISSING_RECEIPT_DATA": "Receipt data missing",
+    "DRIVER_NOT_ASSIGNED": "Driver not assigned",
+    "VEHICLE_NOT_ACTIVE": "Vehicle not in service",
+    "MISSING_PHOTOS": "Photo missing",
+    "PHOTO_REUSED": "Photo used before",
+    "PHOTO_SIMILAR": "Near-identical photo",
+    "details": {
+      "ODO_BELOW_INITIAL": "{{odometer}} km, vehicle started at {{initial}} km",
+      "ODO_JUMP": "{{distance_km}} km in {{days}} days",
+      "OVER_TANK": "{{quantity}} for a capacity of {{capacity}}",
+      "PRICE_MISMATCH": "{{unit_price}} vs official {{official}}",
+      "TOTAL_MISMATCH": "{{total}} vs expected {{expected}}",
+      "LATE_SUBMISSION": "{{hours}} hours after the fueling",
+      "POSSIBLE_DUPLICATE": "another fill of {{other_quantity}} close in time"
+    }
+  },
+  "tx": {
+    "title": "Fuel transactions",
+    "new": "Manual entry",
+    "newTitle": "Manual fuel entry",
+    "newIntro": "For paper receipts. The record goes through the same checks as the driver app and needs verification by another person.",
+    "search": "Search by plate or receipt number",
+    "flagFilter": "Filter by check",
+    "empty": "No transactions",
+    "total": "{{count}} transactions",
+    "views": {
+      "pending": "To verify",
+      "needs_review": "Needs review",
+      "verified": "Verified",
+      "rejected": "Rejected",
+      "all": "All"
+    },
+    "status": {
+      "submitted": "Submitted",
+      "needs_review": "Needs review",
+      "verified": "Verified",
+      "rejected": "Rejected"
+    },
+    "col": {
+      "fueledAt": "Fueled at",
+      "driver": "Driver",
+      "odometer": "Odometer (km)",
+      "quantity": "Quantity",
+      "unitPrice": "Unit price",
+      "total": "Total (EGP)",
+      "flags": "Checks",
+      "fill": "Fill",
+      "receipt": "Receipt no.",
+      "station": "Station",
+      "payment": "Payment",
+      "submittedBy": "Submitted by"
+    },
+    "fill": {
+      "full": "Full tank",
+      "partial": "Partial"
+    },
+    "unit": {
+      "L": "L",
+      "m3": "m³"
+    },
+    "payment": {
+      "fuel_card": "Fuel card",
+      "cash": "Cash",
+      "coupon": "Coupon",
+      "other": "Other"
+    },
+    "source": {
+      "mobile": "mobile app",
+      "web_manual": "manual entry",
+      "import": "import"
+    },
+    "photoKind": {
+      "receipt": "Receipt",
+      "odometer": "Odometer",
+      "pump": "Pump",
+      "other": "Other"
+    },
+    "photoKindLabel": "Photo type",
+    "addPhoto": "Add photo",
+    "choosePhoto": "Choose a photo (JPEG, PNG, WebP)",
+    "photoAdded": "Photo added.",
+    "capturedAt": "Taken",
+    "noCaptureTime": "No capture time",
+    "photos": "Photos",
+    "noPhotos": "No photos attached.",
+    "values": "Values",
+    "driverEntered": "entered",
+    "checks": "Checks",
+    "noFlags": "All checks passed.",
+    "verifyNote": "Note (optional)",
+    "ownRecord": "You entered this record; another person must verify it.",
+    "verify": "Verify",
+    "verified": "Transaction verified.",
+    "correct": "Correct values",
+    "correctIntro": "The driver's original values are kept. The correction and its reason are recorded in the history.",
+    "correctReason": "Reason for the correction",
+    "saveCorrection": "Save correction",
+    "corrected": "Correction saved. The record must be verified again.",
+    "reject": "Reject",
+    "rejectReason": "Reason for rejecting",
+    "rejected": "Transaction rejected.",
+    "history": "History",
+    "backToList": "Back to transactions",
+    "conflictTitle": "Changed by someone else",
+    "conflict": "This record changed while you were viewing it. Reload to see the latest version.",
+    "reload": "Reload",
+    "created": "Transaction recorded.",
+    "quantityL": "Quantity (L)",
+    "quantityM3": "Quantity (m³)",
+    "useSuggested": "Use {{value}} (quantity × price)",
+    "stationOther": "Other station (name)",
+    "saveAndAddPhotos": "Save and add photos",
+    "actions": {
+      "transaction.create": "Submitted",
+      "transaction.verify": "Verified",
+      "transaction.reject": "Rejected",
+      "transaction.correct": "Corrected",
+      "attachment.add": "Photo added"
+    }
+  },
+  "rules": {
+    "title": "Validation rules",
+    "intro": "Checks run on every fuel record. Warnings send the record to review; errors refuse it. Thresholds can be tuned during the pilot.",
+    "rule": "Rule",
+    "enabled": "On",
+    "severity": "Severity",
+    "thresholds": "Thresholds",
+    "sev": {
+      "info": "Information",
+      "warning": "Review",
+      "error": "Block"
+    },
+    "params": {
+      "tolerance_minutes": "Tolerance (minutes)",
+      "max_km_per_day": "Max km per day",
+      "min_km": "Always allowed (km)",
+      "tolerance_pct": "Tolerance (%)",
+      "tolerance_abs": "Tolerance (EGP)",
+      "window_hours": "Window (hours)",
+      "quantity_tolerance_pct": "Quantity tolerance (%)",
+      "max_hours": "Max delay (hours)",
+      "max_distance": "Max difference (bits)"
+    }
+  },
+  "consumption": {
+    "title": "Fuel consumption",
+    "transactions": "Fuel records",
+    "none": "Not enough data yet: consumption needs two full-tank fills.",
+    "stream": {
+      "liquid": "Liquid fuel",
+      "cng": "Natural gas"
+    },
+    "per100": {
+      "L": "L/100 km",
+      "m3": "m³/100 km"
+    },
+    "baseline": "Expected {{value}}",
+    "basis": "{{km}} km, {{valid}} of {{total}} periods (verified only)",
+    "costPerKm": "{{value}} EGP/km",
+    "period": "Period ending",
+    "distance": "Distance",
+    "quantity": "Fuel",
+    "rate": "Per 100 km",
+    "notes": "Notes",
+    "issue": {
+      "odometer_inconsistent": "Odometer error",
+      "bi_fuel": "Bi-fuel",
+      "multiple_drivers": "Driver change",
+      "unverified": "Not yet verified"
+    },
+    "issueHelp": {
+      "odometer_inconsistent": "The odometer goes backwards or does not advance; this period is excluded.",
+      "bi_fuel": "The vehicle runs on two fuels, so the distance per fuel is unknown; excluded from figures.",
+      "multiple_drivers": "The vehicle changed driver during this period.",
+      "unverified": "Some fills are not verified yet; the figure may change."
     }
   }
 }

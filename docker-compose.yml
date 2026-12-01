@@ -35,7 +35,8 @@ services:
   api:
     build: { context: ./backend, target: dev }
     env_file: .env
-    volumes: ["./backend:/app"]
+    # Photo evidence lives on its own volume (back it up together with the database).
+    volumes: ["./backend:/app", "uploads:/data/uploads"]
     depends_on:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
@@ -56,3 +57,4 @@ services:
 
 volumes:
   db-data:
+  uploads:

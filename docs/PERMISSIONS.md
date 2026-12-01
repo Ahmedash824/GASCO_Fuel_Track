@@ -5,7 +5,7 @@ Source of truth: `backend/app/core/permissions.py` (role → permissions),
 "who may change what"). `backend/tests/test_permission_matrix.py` checks **every role
 against every endpoint** and fails the build if an endpoint is added without being listed.
 
-Status: Phase 3 (2026-12-01). Later phases add rows (transactions, reports, ...).
+Status: Phase 4 (2026-12-01). Later phases add rows (reports, alerts, ...).
 
 ## 1. Roles
 
@@ -29,11 +29,18 @@ Status: Phase 3 (2026-12-01). Later phases add rows (transactions, reports, ...)
 | `org:manage` (departments, areas) | | | ✅ | | | ✅ |
 | `fleet:read` (vehicles, drivers, assignments, stations, prices) | | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `fleet:manage` (same + CSV import) | | | ✅ ² | | | |
+| `tx:read` (fuel transactions, photos) | ✅ ³ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `tx:submit` (record a fill, add photos) | ✅ ⁴ | ✅ | ✅ | | | |
+| `tx:verify` (verify / correct / reject) | | ✅ ⁵ | ✅ ⁵ | | | |
+| `rules:manage` (validation thresholds) | | | ✅ | | | |
 
 ¹ Driver accounts in their own department only.
 ² Vehicles, drivers and assignments in their own department only; stations and fuel prices are global.
 
-Driver endpoints (own vehicle, own transactions) arrive with the mobile flows in Phase 5.
+³ Drivers see only the transactions they submitted.
+⁴ Drivers only for a vehicle they were assigned to at the fueling time.
+⁵ Never a record they submitted themselves (separation of duties).
+System administrators read transactions but neither submit nor verify them (no business data edits).
 
 ## 3. Data scoping
 
@@ -43,6 +50,8 @@ Driver endpoints (own vehicle, own transactions) arrive with the mobile flows in
 | fleet_admin, manager | Own department | Own department |
 | supervisor | Own operational area | Own operational area |
 | driver | Nobody (only `/auth/me`) | — (Phase 5) |
+
+Transactions follow the vehicle scope for staff; drivers see their own submissions.
 
 - Staff without the required department/area see **nobody / nothing** (fail closed).
 - Out-of-scope records are answered with **404**, not 403, so their existence is not revealed.
@@ -69,6 +78,11 @@ Driver endpoints (own vehicle, own transactions) arrive with the mobile flows in
 | `GET /stations`, `GET /fuel-prices` | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `POST /stations`, `PATCH /stations/{id}`, `POST /fuel-prices` | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | `GET /imports/{kind}/template`, `POST /imports/{kind}` | ❌ | ❌ | ✅ ² | ❌ | ❌ | ❌ |
+| `GET /transactions`, `GET /transactions/{id}`, `GET /attachments/{id}/content` | ✅ ³ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `POST /transactions`, `POST /transactions/{id}/attachments` | ✅ ⁴ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `POST /transactions/{id}/verify`, `/correct`, `/reject` | ❌ | ✅ ⁵ | ✅ ⁵ | ❌ | ❌ | ❌ |
+| `GET /vehicles/{id}/consumption`, `GET /validation-rules` | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `PATCH /validation-rules/{code}` | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
 
 ³ Drivers must send a `device` (mobile app); web sign-in by a driver is refused with `device_required`.
 ⁴ Also allowed while a forced password change is pending; every other endpoint answers
@@ -86,6 +100,10 @@ Driver endpoints (own vehicle, own transactions) arrive with the mobile flows in
 | A vehicle with a responsible driver cannot be retired or moved to another department | `end_assignment_first` |
 | An organisation unit with active people or vehicles cannot be deactivated | `org_unit_in_use` |
 | A new fuel price must start after the current one (past periods are never rewritten) | `price_not_after_current` |
+| Nobody verifies a transaction they submitted | `cannot_verify_own` |
+| Actions carry the version the user saw; a stale version is refused | `version_conflict` (409) |
+| Corrections and rejections require a reason; the driver's original values are kept | 422 |
+| Photos cannot be added once a record is verified or rejected | `invalid_status` |
 
 ## 6. Changing this matrix
 

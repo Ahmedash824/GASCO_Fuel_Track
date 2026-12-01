@@ -10,6 +10,10 @@ import { DriversPage } from './pages/fleet/DriversPage';
 import { VehiclesPage } from './pages/fleet/VehiclesPage';
 import { ImportPage } from './pages/imports/ImportPage';
 import { ReferencePage } from './pages/reference/ReferencePage';
+import { NewTransactionPage } from './pages/transactions/NewTransactionPage';
+import { RulesPage } from './pages/transactions/RulesPage';
+import { TransactionPage } from './pages/transactions/TransactionPage';
+import { TransactionsPage } from './pages/transactions/TransactionsPage';
 import { useAuth } from './auth/AuthContext';
 
 /**
@@ -46,6 +50,38 @@ export function App() {
       >
         <Route index element={<HomePage />} />
         <Route path="account/password" element={<ChangePasswordPage />} />
+        <Route
+          path="transactions"
+          element={
+            <RequirePermission permission="tx:read">
+              <TransactionsPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="transactions/new"
+          element={
+            <RequirePermission permission="tx:submit">
+              <NewTransactionPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="transactions/:id"
+          element={
+            <RequirePermission permission="tx:read">
+              <TransactionPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="rules"
+          element={
+            <RequirePermission permission="fleet:read">
+              <RulesPage />
+            </RequirePermission>
+          }
+        />
         <Route
           path="vehicles"
           element={

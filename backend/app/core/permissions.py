@@ -21,25 +21,35 @@ class Permission(StrEnum):
     # Fleet master data: vehicles, drivers, assignments, stations, fuel prices, CSV import (Phase 3)
     FLEET_READ = "fleet:read"
     FLEET_MANAGE = "fleet:manage"
+    # Fuel transactions (Phase 4)
+    TX_READ = "tx:read"  # drivers: only their own submissions
+    TX_SUBMIT = "tx:submit"  # drivers (mobile) and staff (web manual entry)
+    TX_VERIFY = "tx:verify"  # approve / correct / reject
+    RULES_MANAGE = "rules:manage"  # validation thresholds
 
 
-_STAFF_READ = frozenset({Permission.USERS_READ, Permission.ORG_READ, Permission.FLEET_READ})
+_STAFF_READ = frozenset(
+    {Permission.USERS_READ, Permission.ORG_READ, Permission.FLEET_READ, Permission.TX_READ}
+)
+_VERIFIER = frozenset({Permission.TX_SUBMIT, Permission.TX_VERIFY})
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
-    # Driver endpoints (own vehicle, own transactions) arrive with the mobile flows (Phase 5).
-    Role.DRIVER: frozenset(),
-    Role.SUPERVISOR: _STAFF_READ,
+    # Drivers submit and read their own transactions (mobile app, Phase 5).
+    Role.DRIVER: frozenset({Permission.TX_READ, Permission.TX_SUBMIT}),
+    Role.SUPERVISOR: _STAFF_READ | _VERIFIER,
     Role.FLEET_ADMIN: _STAFF_READ
+    | _VERIFIER
     | {
         Permission.USERS_MANAGE,
         Permission.DEVICES_MANAGE,
         Permission.ORG_MANAGE,
         Permission.FLEET_MANAGE,
+        Permission.RULES_MANAGE,
     },
     Role.MANAGER: _STAFF_READ,
     Role.AUDITOR: _STAFF_READ,
-    # ARCHITECTURE.md §6: system administrators manage users and system settings but do not
-    # edit business data by default, so no FLEET_MANAGE.
+    # ARCHITECTURE.md section 6: system administrators manage users and system settings but
+    # do not edit business data by default (no FLEET_MANAGE, no TX_SUBMIT / TX_VERIFY).
     Role.SYS_ADMIN: _STAFF_READ
     | {Permission.USERS_MANAGE, Permission.DEVICES_MANAGE, Permission.ORG_MANAGE},
 }

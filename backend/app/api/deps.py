@@ -90,3 +90,15 @@ def require(permission: Permission) -> Callable[..., User]:
 
     checker.__name__ = f"require_{permission.name.lower()}"
     return checker
+
+
+def require_ctx(permission: Permission) -> Callable[..., AuthContext]:
+    """Like `require`, but returns the full context (user + device), e.g. for uploads."""
+
+    def checker(ctx: AuthContext = Depends(current_context)) -> AuthContext:
+        if not has_permission(ctx.user.role, permission):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, detail="forbidden")
+        return ctx
+
+    checker.__name__ = f"require_ctx_{permission.name.lower()}"
+    return checker

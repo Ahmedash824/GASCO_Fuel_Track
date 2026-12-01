@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cairoLocalToIso, licenceState, toCairoLocalInput } from './format';
+import { cairoLocalToIso, licenceState, newUuid, toCairoLocalInput } from './format';
 import ar from './locales/ar.json';
 import en from './locales/en.json';
 
@@ -30,6 +30,22 @@ describe('licence state', () => {
   });
   it('expires at the end of its last day', () => {
     expect(licenceState('2026-12-01', today)).toBe('expiring');
+  });
+});
+
+describe('newUuid', () => {
+  it('works without crypto.randomUUID (plain-HTTP intranet)', () => {
+    const original = crypto.randomUUID;
+    Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });
+    try {
+      const ids = new Set(Array.from({ length: 50 }, () => newUuid()));
+      expect(ids.size).toBe(50);
+      for (const id of ids) {
+        expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      }
+    } finally {
+      Object.defineProperty(crypto, 'randomUUID', { value: original, configurable: true });
+    }
   });
 });
 

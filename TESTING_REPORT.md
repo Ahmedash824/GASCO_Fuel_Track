@@ -281,3 +281,70 @@ Each protection was broken on purpose in a throw-away copy of the code (host fil
 | A real GASCO vehicle/driver list | Not provided (and must not be used without approval); fake 20-vehicle files used |
 | Excel on Windows producing the files | Encodings reproduced byte-for-byte in tests (cp1256, UTF-8 BOM, UTF-16); not opened in real Excel here |
 | GitHub Actions CI | No remote yet |
+
+## Phase 4 (2026-12-01): Fuel Transactions, Validation & Consumption Engine
+
+### Summary
+
+| Suite | Result |
+|---|---|
+| Backend: ruff, format, mypy (strict) | ✅ clean |
+| Backend: pytest | ✅ **592 passed** (Phase 3: 446); coverage **95%** |
+| Permission matrix | ✅ **49 endpoints × 6 roles** + anonymous checks + completeness + pinned table |
+| Web: ESLint, tsc, Vitest | ✅ **53 passed** (Phase 3: 43); build ✅ |
+| Mobile | No changes in Phase 4 |
+
+### Plan scenarios (Definition of Done)
+
+| Scenario | Test | Result |
+|---|---|---|
+| Every validation rule (table-driven) | `test_validation_rules.py` (15 rule cases + boundaries + future-date + configuration) | ✅ |
+| Partial fills | `test_partial_fills_only_count_inside_segments` | ✅ |
+| Missing full fill | `test_missing_full_fill_means_no_segment_yet` | ✅ |
+| Odometer correction | `test_odometer_correction_recomputes`, `test_neighbour_flags_follow_corrections` | ✅ |
+| Reassignment mid-segment | `test_reassignment_mid_segment_is_reported` | ✅ |
+| Rejected transaction inside a segment | `test_rejected_full_fill_merges_segments`, reference vehicle | ✅ |
+| Idempotency | `test_create_is_idempotent` | ✅ |
+| Concurrency (optimistic locking) | `test_optimistic_locking` | ✅ |
+| Brief §7: incorrect odometer, duplicate receipts, missing data, reassignment, abnormal consumption | rules ODO_*, hard + soft duplicates, MISSING_*, DRIVER_NOT_ASSIGNED, consumption figures | ✅ |
+| **Spreadsheet reconciliation** | `docs/reconciliation/consumption-sample.xlsx`, formulas evaluated independently with `pycel`: 420 km / 50 L / 11.90 · 380 / 44 / 11.58 · 700 / 80.5 / 11.50 · overall 1,500 km / 174.5 L / **11.63 L/100 km**, 2,704.75 EGP, **1.803 EGP/km**, identical to the engine (`test_reference_vehicle_matches_hand_calculation`) and to the live demo vehicle | ✅ |
+
+### Mutation checks
+
+| Break | Caught |
+|---|---|
+| Verifying own record allowed | ✅ |
+| Version check removed | ✅ |
+| Rejected fills counted in consumption | ✅ (2) |
+| Partial fills not counted | ✅ (2) |
+| Idempotency removed | ✅ |
+| EXIF kept in served photo | ✅ |
+| Blank photos compared for similarity | ✅ |
+| Driver may submit for any vehicle | ✅ |
+
+### Integration (running stack, through nginx)
+
+| Check | Result |
+|---|---|
+| Migration 0004, 17 rules seeded; seed creates 9 fills for `DEMO 1001` via the real service | ✅ 6 verified, 2 needs review, 1 submitted; segments 11.90 / 11.58 / 11.50 as in the spreadsheet |
+| Driver (phone login) submits; same `client_uuid` again | ✅ 201, then 200 with the same id |
+| Photo with EXIF + GPS uploaded; served copy | ✅ served JPEG has 0 EXIF tags; original stored byte-for-byte; 401 without login |
+| Supervisor verifies; stale version | ✅ verified; 409 `version_conflict` |
+| Second fill with the same photo | ✅ `needs_review`, `PHOTO_REUSED` + `POSSIBLE_DUPLICATE` |
+| Vehicle headline figure | ✅ 11.63 L/100 km over 1,500 km (only verified periods) |
+| Screenshots | ✅ 8 in `docs/screenshots/phase4/` |
+
+### Bugs found and fixed during Phase 4
+1. **Unreviewed suspicious fills distorted the vehicle figure**: a near-duplicate 10 km after the previous fill (440 L/100 km) pushed the headline from 11.63 to 15.22. Headline figures now use verified segments only.
+2. **Blank photos were "near-identical" to each other**: uniform images all hash to 0. Low-detail hashes are excluded from similarity checks (exact copies still caught by SHA-256).
+3. **Manual entry crashed over plain HTTP**: `crypto.randomUUID()` is only available on HTTPS/localhost. Replaced by `newUuid()` with a `getRandomValues` fallback (tested by removing `randomUUID`).
+4. **Bi-fuel rule was unsound**: "other fuel filled during the segment" does not detect driving on the other fuel. Bi-fuel segments are now always informational (decision to confirm).
+5. Validation referenced a non-existent local-date attribute (caught by mypy before running).
+6. Pillow deprecation (`getdata`) in the photo hash; replaced.
+
+### Not verified
+| Item | Reason |
+|---|---|
+| Real receipt/odometer photos from drivers' phones | Synthetic images only; real photos come with the mobile app (Phase 5) |
+| Threshold values on real data | Defaults are judgement; tune during the pilot (rules page) |
+| Excel opening the reconciliation workbook | Formulas evaluated with `pycel` instead |

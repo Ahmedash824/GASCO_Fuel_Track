@@ -8,7 +8,9 @@ Full brief: `FUELTRACK_BRIEF.md`. Roadmap and current phase: `PROJECT_PLAN.md`.
 - Phase 0: complete and approved (2026-11-30).
 - Phase 1 (Foundation): complete, committed `c29166b` (2026-12-01).
 - Phase 2 (Auth & Users): complete, committed `3203265`.
-- **Phase 3 (Fleet Master Data): complete and verified 2026-12-01, not yet committed. Awaiting approval for Phase 4.**
+- Phase 3 (Fleet Master Data): complete, committed `b13fac9`.
+- **Phase 4 (Transactions, Validation, Consumption): complete and verified 2026-12-01, not yet committed. Awaiting approval for Phase 5.**
+- Rules and consumption method: `docs/VALIDATION_AND_CONSUMPTION.md`. Thresholds live in the `validation_rules` table, not in code.
 - CSV import guide: `docs/IMPORT_GUIDE.md`. Plates are always stored via `app/core/plates.normalise_plate`.
 - Permission matrix: `docs/PERMISSIONS.md`. Every new endpoint must be added to `backend/tests/test_permission_matrix.py`.
 - Docker Desktop is a per-user install: `%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe`. Flutter image: `ghcr.io/cirruslabs/flutter:stable` (already pulled). Run `flutter pub get` before `dart format` in a fresh container.

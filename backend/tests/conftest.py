@@ -5,6 +5,7 @@ because most integrity rules live in the database (CHECK, EXCLUDE, triggers).
 """
 
 from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import pytest
 from alembic import command
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.security import create_access_token
+from app.core.storage import LocalStorage, get_storage
 from app.main import create_app
 from app.models import User
 
@@ -85,8 +87,15 @@ def db(engine: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(db: Session) -> Iterator[TestClient]:
+def storage(tmp_path: Path) -> LocalStorage:
+    """Photo storage in a per-test temporary directory."""
+    return LocalStorage(tmp_path / "uploads")
+
+
+@pytest.fixture
+def client(db: Session, storage: LocalStorage) -> Iterator[TestClient]:
     app = create_app()
+    app.dependency_overrides[get_storage] = lambda: storage
 
     def _get_db() -> Iterator[Session]:
         # Release data the test set up into the outer (always rolled-back) transaction, so a

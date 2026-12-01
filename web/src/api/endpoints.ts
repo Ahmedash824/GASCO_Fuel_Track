@@ -1,6 +1,13 @@
 import { api, apiBlob } from './client';
 import type {
   Assignment,
+  Consumption,
+  Transaction,
+  TransactionDetail,
+  TxAttachment,
+  TxStatus,
+  TxValues,
+  ValidationRule,
   Device,
   Driver,
   FuelPrice,
@@ -143,3 +150,52 @@ export const runImport = (kind: ImportKind, file: File, dryRun: boolean) =>
     raw: { data: file, contentType: 'text/csv' },
   });
 export const importTemplate = (kind: ImportKind) => apiBlob(`/imports/${kind}/template`);
+
+// ----------------------------------------------------------------------------- transactions
+
+export interface TxQuery {
+  status?: TxStatus | 'pending' | null;
+  vehicle_id?: string | null;
+  flag?: string | null;
+  q?: string;
+  date_from?: string | null;
+  date_to?: string | null;
+  limit: number;
+  offset: number;
+}
+
+export const listTransactions = (query: TxQuery, signal?: AbortSignal) =>
+  api<Page<Transaction>>('/transactions', { query: { ...query }, signal });
+export const getTransaction = (id: string) => api<TransactionDetail>(`/transactions/${id}`);
+export const createTransaction = (
+  body: TxValues & { client_uuid: string; vehicle_id: string; driver_id?: string | null },
+) => api<TransactionDetail>('/transactions', { method: 'POST', body });
+export const verifyTransaction = (id: string, version: number, note?: string) =>
+  api<TransactionDetail>(`/transactions/${id}/verify`, {
+    method: 'POST',
+    body: { version, note: note || undefined },
+  });
+export const rejectTransaction = (id: string, version: number, reason: string) =>
+  api<TransactionDetail>(`/transactions/${id}/reject`, { method: 'POST', body: { version, reason } });
+export const correctTransaction = (id: string, version: number, reason: string, changes: TxValues) =>
+  api<TransactionDetail>(`/transactions/${id}/correct`, {
+    method: 'POST',
+    body: { version, reason, changes },
+  });
+export const uploadPhoto = (id: string, kind: TxAttachment['kind'], file: File) =>
+  api<TxAttachment>(`/transactions/${id}/attachments`, {
+    method: 'POST',
+    query: { kind },
+    raw: { data: file, contentType: file.type || 'image/jpeg' },
+  });
+export const photoBlob = (attachmentId: string) =>
+  apiBlob(`/attachments/${attachmentId}/content`);
+
+export const vehicleConsumption = (vehicleId: string) =>
+  api<Consumption>(`/vehicles/${vehicleId}/consumption`);
+
+export const listRules = () => api<ValidationRule[]>('/validation-rules');
+export const updateRule = (
+  code: string,
+  body: Partial<Pick<ValidationRule, 'enabled' | 'severity' | 'params'>>,
+) => api<ValidationRule>(`/validation-rules/${code}`, { method: 'PATCH', body });

@@ -50,7 +50,7 @@ audit_log, refresh_tokens, devices, jobs (queue)
 
 **refresh_tokens**: `id`, `user_id`, `device_id` (null = web session), `family_id` (one per login; re-use of a rotated token revokes the family), `token_hash` (SHA-256; the token itself is never stored), `expires_at`, `revoked_at`, `replaced_by`. *(Phase 2: `family_id`.)*
 
-Migrations: `0001_initial_schema` (Phase 1), `0002_auth` (Phase 2), `0003_fleet_master_data` (Phase 3: unique `stations.name`, unique `driver_profiles.license_no`, canonical plates).
+Migrations: `0001_initial_schema` (Phase 1), `0002_auth` (Phase 2), `0003_fleet_master_data` (Phase 3: unique `stations.name`, unique `driver_profiles.license_no`, canonical plates), `0004` (Phase 4: `validation_rules` with 17 seeded rules, `consumption_segments`).
 
 ### Fleet
 
@@ -103,7 +103,9 @@ Indexes and constraints:
 
 ### Analytics
 
-**consumption_segments** *(Phase 4)* (recomputed when any transaction of the vehicle changes): `id`, `vehicle_id`, `start_tx_id`, `end_tx_id` (full → full), `start_odometer_km`, `end_odometer_km`, `distance_km`, `quantity` (sum of fills after start up to and including end), `cost`, `l_per_100km`, `km_per_l`, `cost_per_km`, `tx_count`, `is_valid` (false if it contains rejected or odometer-inconsistent data), `computed_at`.
+**consumption_segments** *(Phase 4, as built)* (rebuilt for the vehicle whenever any of its transactions changes): `id`, `vehicle_id` (cascade), `fuel_stream` (liquid / cng), `start_tx_id`, `end_tx_id` (full → full), `start_at`, `end_at`, `start_odometer_km`, `end_odometer_km`, `distance_km`, `quantity` (sum of fills after start up to and including end), `unit` (L / m3), `cost` (NULL if any amount unknown), `per_100km`, `km_per_unit`, `cost_per_km`, `tx_count`, `driver_count`, `fully_verified`, `is_valid` (false for odometer inconsistency or bi-fuel), `issues` (jsonb codes), `computed_at`. Rejected transactions are never part of a segment.
+
+**validation_rules** *(Phase 4)*: `code` (PK), `enabled`, `severity` (info / warning / error), `params` (jsonb thresholds), `description`, `updated_by`, timestamps. Seeded by migration 0004; see `docs/VALIDATION_AND_CONSUMPTION.md`.
 
 **anomaly_rules** *(Phase 9)*: `code` (PK, e.g. `ODO_ROLLBACK`), `name`, `description`, `severity` (info/low/medium/high), `params` (jsonb thresholds), `enabled`, `updated_by`.
 

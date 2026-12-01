@@ -6,7 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DEFAULT_TIMEOUT=120 \
     PIP_RETRIES=10
 WORKDIR /app
-RUN useradd --create-home --uid 1000 fueltrack
+RUN useradd --create-home --uid 1000 fueltrack \
+    && mkdir -p /data/uploads && chown fueltrack:fueltrack /data/uploads
 
 # --- dev: includes test/lint tools; source is bind-mounted by docker-compose ---
 FROM base AS dev

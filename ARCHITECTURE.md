@@ -203,3 +203,15 @@ The brief lists a *Desktop Application* (administration) and a *Management Dashb
 | Fuel prices | Adding a price closes the open one on the same date; a new price must start after the current one (past periods are never rewritten, because they drive validation of past transactions in Phase 4) |
 | CSV import | Raw request body (`text/csv`), no multipart dependency. UTF-8 (± BOM), UTF-16 with BOM, Windows-1256; `,` `;` or tab. Each row runs through the same service functions in its own SAVEPOINT; the file runs in an outer SAVEPOINT that is rolled back for a dry run or on any error (all-or-nothing, dry run = real run). Drivers are created **without a password**. Limits: 2 MB, 2000 rows. See `docs/IMPORT_GUIDE.md` |
 | Web | Vehicles (list, form, detail drawer with assignment timeline and handover), Drivers (licence state, history), Reference data (tabs), Import wizard. Times entered in Cairo time regardless of the PC timezone (`cairoLocalToIso`, DST-tested) |
+
+### Phase 4 (2026-12-01): Fuel transactions, validation, consumption
+
+| Topic | As built |
+|---|---|
+| Modules | `services/transactions.py` (lifecycle), `services/validation.py` (17 rules), `services/consumption.py` (segments), `services/photos.py` + `core/storage.py` (evidence); router `transactions` |
+| Lifecycle | submitted / needs_review → verified / rejected; corrections with reason return a record to review. Separation of duties: no verifying own records. Optimistic locking on `version` (409 `version_conflict`). Idempotent create on `client_uuid` |
+| Validation | Rules in `validation_rules` (severity info/warning/error, JSON thresholds), editable by fleet admins, audited. Flags stored on the record and recomputed for every pending record of the vehicle after any change (neighbour-dependent rules) |
+| Photos | Raw-body upload; type by magic bytes; 10 MB / 40 MP limits; SHA-256 (exact reuse) and 64-bit dHash (near-identical, low-detail images excluded). Original kept privately; served copy re-encoded JPEG without EXIF; GPS never stored. Storage behind a small interface (local Docker volume `uploads` now; S3-compatible later) |
+| Consumption | Full-to-full per fuel stream (liquid / CNG), rebuilt per vehicle on every change. Vehicle figures = Σfuel ÷ Σdistance over valid **and fully verified** segments. Bi-fuel segments excluded (distance per fuel unknown) |
+| Decision taken (open question) | Bi-fuel vehicles: per-fuel consumption is informational only; to be confirmed by the user |
+| New dependency | `pillow` (backend) |

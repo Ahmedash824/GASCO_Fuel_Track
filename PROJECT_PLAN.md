@@ -1,6 +1,6 @@
 # GASCO FuelTrack — Project Plan
 
-Status: **Phase 3 complete and verified; awaiting approval to start Phase 4.** Last updated: 2026-12-01.
+Status: **Phase 4 complete and verified; awaiting approval to start Phase 5.** Last updated: 2026-12-01.
 Related: `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`.
 
 ## Phase status
@@ -10,8 +10,8 @@ Related: `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`.
 | 0 | Discovery, Requirements & Architecture | ✅ Complete, approved 2026-11-30 |
 | 1 | Foundation, Environment & Database | ✅ Complete 2026-12-01, committed `c29166b` |
 | 2 | Authentication, Authorization & Users | ✅ Complete 2026-12-01, committed `3203265` |
-| 3 | Fleet Master Data | ✅ Complete 2026-12-01, awaiting approval to proceed |
-| 4 | Fuel Transactions, Validation & Consumption Engine | ⏸ |
+| 3 | Fleet Master Data | ✅ Complete 2026-12-01, committed `b13fac9` |
+| 4 | Fuel Transactions, Validation & Consumption Engine | ✅ Complete 2026-12-01, awaiting approval to proceed |
 | 5 | Driver Mobile App & Receipt Capture | ⏸ |
 | 6 | Pilot Release 1: Security Baseline, Deployment & Go-Live | ⏸ |
 | 7 | OCR-Assisted Extraction | ⏸ |
@@ -324,7 +324,7 @@ Phases 7 and 8 are independent of each other after Phase 6. They stay sequential
 
 **Resolved 2026-11-30:** the user approved Phase 1 ("ok") after the Phase 0 report asked them to confirm the recommendations. Decisions 1–6 were therefore taken as **accepted as recommended**: self-hosted, FastAPI + PostgreSQL, Flutter, web admin app, Arabic-first, company phones. Decisions 7–9 remain **open** and are needed by Phases 3–7.
 
-**New open question (Phase 1):** are any pilot vehicles CNG or bi-fuel (petrol + CNG)? The schema supports both. Consumption rules for bi-fuel vehicles will need agreement before Phase 4.
+**Open question (Phase 1), provisional answer in Phase 4:** are any pilot vehicles CNG or bi-fuel (petrol + CNG)? Single-fuel CNG vehicles are fully supported (m³/100 km). For bi-fuel vehicles the distance driven on each fuel is unknown, so per-fuel consumption is shown for information only and excluded from figures; cost per km over all fuels remains valid. **Needs user confirmation.**
 
 Original list:
 

@@ -25,12 +25,13 @@ export function renderApp(path = '/') {
 }
 
 // Mirrors backend/app/core/permissions.py (pinned by test_role_permission_table_is_pinned).
-const READ: Permission[] = ['fleet:read', 'org:read', 'users:read'];
+const READ: Permission[] = ['fleet:read', 'org:read', 'tx:read', 'users:read'];
 const USER_ADMIN: Permission[] = ['devices:manage', 'org:manage', 'users:manage'];
+const VERIFIER: Permission[] = ['tx:submit', 'tx:verify'];
 const PERMS: Record<Role, Permission[]> = {
-  driver: [],
-  supervisor: READ,
-  fleet_admin: [...READ, ...USER_ADMIN, 'fleet:manage'],
+  driver: ['tx:read', 'tx:submit'],
+  supervisor: [...READ, ...VERIFIER],
+  fleet_admin: [...READ, ...USER_ADMIN, ...VERIFIER, 'fleet:manage', 'rules:manage'],
   manager: READ,
   auditor: READ,
   sys_admin: [...READ, ...USER_ADMIN],

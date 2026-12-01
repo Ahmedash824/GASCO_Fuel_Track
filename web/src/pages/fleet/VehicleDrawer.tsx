@@ -34,6 +34,7 @@ import {
   toCairoLocalInput,
 } from '../../format';
 import { type OrgUnits, useLoad } from '../../hooks';
+import { ConsumptionPanel } from './ConsumptionPanel';
 
 function Field({ label, value }: { label: string; value: string | number | null }) {
   return (
@@ -142,6 +143,8 @@ export function VehicleDrawer({
           <Field label={t('users.form.department')} value={org.departmentName(vehicle.department_id)} />
           <Field label={t('users.form.area')} value={org.areaName(vehicle.area_id)} />
         </SimpleGrid>
+
+        <ConsumptionPanel vehicleId={vehicle.id} />
 
         <Title order={4}>{t('assignments.title')}</Title>
         {error && (

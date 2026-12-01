@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     max_failed_logins: int = Field(default=5, ge=3, le=20)
     lockout_minutes: int = Field(default=15, ge=1, le=1440)
 
+    # --- Photo evidence (Phase 4). A Docker volume in compose; never a public path.
+    upload_dir: str = "/data/uploads"
+
     @model_validator(mode="after")
     def _production_secrets(self) -> Self:
         if self.environment == "production" and (

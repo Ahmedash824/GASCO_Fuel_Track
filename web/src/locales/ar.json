@@ -15,7 +15,9 @@
     "vehicles": "المركبات",
     "drivers": "السائقون",
     "reference": "البيانات المرجعية",
-    "import": "استيراد"
+    "import": "استيراد",
+    "transactions": "عمليات التزود",
+    "rules": "قواعد الفحص"
   },
   "home": {
     "welcome": "مرحباً، {{name}}",
@@ -195,7 +197,26 @@
     "driver_not_found": "السائق غير موجود.",
     "department_not_found": "الإدارة غير موجودة.",
     "area_not_found": "المنطقة غير موجودة.",
-    "station_not_found": "المحطة غير موجودة."
+    "station_not_found": "المحطة غير موجودة.",
+    "validation_failed": "رفضتها الفحوصات:",
+    "transaction_not_found": "العملية غير موجودة.",
+    "vehicle_not_assigned": "لم تكن هذه المركبة مخصصة لك في ذلك الوقت.",
+    "duplicate_receipt": "هذا الإيصال مسجل بالفعل لنفس المحطة واليوم.",
+    "client_uuid_conflict": "تم استخدام هذا الإرسال من قبل.",
+    "version_conflict": "تغيّر السجل في الأثناء. أعد تحميله.",
+    "cannot_verify_own": "لا يمكنك اعتماد سجل أدخلته بنفسك.",
+    "invalid_status": "غير ممكن في الحالة الحالية للسجل.",
+    "has_errors": "لا يمكن اعتماد سجل به مشكلات مانعة.",
+    "no_changes": "لم يتغير شيء.",
+    "too_many_attachments": "عدد الصور كبير جداً لسجل واحد.",
+    "unsupported_image_type": "تُقبل صور JPEG أو PNG أو WebP فقط.",
+    "corrupt_image": "ملف الصورة تالف.",
+    "image_too_large": "الصورة كبيرة جداً (الحد 10 ميجابايت).",
+    "empty_file": "الملف فارغ.",
+    "driver_profile_missing": "لا يوجد ملف سائق لهذا الحساب.",
+    "invalid_params": "قيم الحدود غير صحيحة.",
+    "rule_not_found": "القاعدة غير موجودة.",
+    "attachment_not_found": "الصورة غير موجودة."
   },
   "fuel": {
     "gasoline_80": "بنزين 80",
@@ -377,6 +398,195 @@
       "plate_no_digits": "اللوحة بدون أرقام",
       "plate_too_many_letters": "اللوحة تحتوي على أكثر من 4 حروف",
       "plate_too_many_digits": "اللوحة تحتوي على أكثر من 8 أرقام"
+    }
+  },
+  "flags": {
+    "FUTURE_DATE": "وقت في المستقبل",
+    "ODO_BELOW_INITIAL": "العداد أقل من بداية المركبة",
+    "ODO_ROLLBACK": "قراءة العداد غير متسلسلة",
+    "ODO_JUMP": "قفزة في العداد",
+    "OVER_TANK": "أكثر من سعة الخزان",
+    "PRICE_MISMATCH": "السعر يختلف عن الرسمي",
+    "NO_OFFICIAL_PRICE": "لا يوجد سعر رسمي",
+    "TOTAL_MISMATCH": "الإجمالي ≠ الكمية × السعر",
+    "FUEL_TYPE_MISMATCH": "وقود غير مناسب للمركبة",
+    "POSSIBLE_DUPLICATE": "تكرار محتمل",
+    "LATE_SUBMISSION": "تسجيل متأخر",
+    "MISSING_RECEIPT_DATA": "بيانات الإيصال ناقصة",
+    "DRIVER_NOT_ASSIGNED": "السائق غير مخصص للمركبة",
+    "VEHICLE_NOT_ACTIVE": "المركبة خارج الخدمة",
+    "MISSING_PHOTOS": "صورة ناقصة",
+    "PHOTO_REUSED": "صورة مستخدمة من قبل",
+    "PHOTO_SIMILAR": "صورة شبه مطابقة",
+    "details": {
+      "ODO_BELOW_INITIAL": "{{odometer}} كم، وبدأت المركبة عند {{initial}} كم",
+      "ODO_JUMP": "{{distance_km}} كم خلال {{days}} يوم",
+      "OVER_TANK": "{{quantity}} لسعة {{capacity}}",
+      "PRICE_MISMATCH": "{{unit_price}} مقابل الرسمي {{official}}",
+      "TOTAL_MISMATCH": "{{total}} والمتوقع {{expected}}",
+      "LATE_SUBMISSION": "بعد {{hours}} ساعة من التزود",
+      "POSSIBLE_DUPLICATE": "تزود آخر بكمية {{other_quantity}} في وقت قريب"
+    }
+  },
+  "tx": {
+    "title": "عمليات التزود بالوقود",
+    "new": "إدخال يدوي",
+    "newTitle": "إدخال تزود يدوي",
+    "newIntro": "للإيصالات الورقية. يخضع السجل لنفس فحوصات تطبيق السائق ويحتاج اعتماداً من شخص آخر.",
+    "search": "بحث باللوحة أو رقم الإيصال",
+    "flagFilter": "تصفية حسب الفحص",
+    "empty": "لا توجد عمليات",
+    "total": "{{count}} عملية",
+    "views": {
+      "pending": "بانتظار الاعتماد",
+      "needs_review": "تحتاج مراجعة",
+      "verified": "معتمدة",
+      "rejected": "مرفوضة",
+      "all": "الكل"
+    },
+    "status": {
+      "submitted": "مُرسلة",
+      "needs_review": "تحتاج مراجعة",
+      "verified": "معتمدة",
+      "rejected": "مرفوضة"
+    },
+    "col": {
+      "fueledAt": "وقت التزود",
+      "driver": "السائق",
+      "odometer": "العداد (كم)",
+      "quantity": "الكمية",
+      "unitPrice": "سعر الوحدة",
+      "total": "الإجمالي (جنيه)",
+      "flags": "الفحوصات",
+      "fill": "التعبئة",
+      "receipt": "رقم الإيصال",
+      "station": "المحطة",
+      "payment": "الدفع",
+      "submittedBy": "أدخلها"
+    },
+    "fill": {
+      "full": "خزان ممتلئ",
+      "partial": "جزئية"
+    },
+    "unit": {
+      "L": "لتر",
+      "m3": "م³"
+    },
+    "payment": {
+      "fuel_card": "كارت وقود",
+      "cash": "نقدي",
+      "coupon": "كوبون",
+      "other": "أخرى"
+    },
+    "source": {
+      "mobile": "تطبيق الهاتف",
+      "web_manual": "إدخال يدوي",
+      "import": "استيراد"
+    },
+    "photoKind": {
+      "receipt": "الإيصال",
+      "odometer": "العداد",
+      "pump": "المضخة",
+      "other": "أخرى"
+    },
+    "photoKindLabel": "نوع الصورة",
+    "addPhoto": "إضافة صورة",
+    "choosePhoto": "اختر صورة (JPEG أو PNG أو WebP)",
+    "photoAdded": "تمت إضافة الصورة.",
+    "capturedAt": "التُقطت",
+    "noCaptureTime": "بدون وقت التقاط",
+    "photos": "الصور",
+    "noPhotos": "لا توجد صور مرفقة.",
+    "values": "القيم",
+    "driverEntered": "المُدخل",
+    "checks": "الفحوصات",
+    "noFlags": "اجتاز كل الفحوصات.",
+    "verifyNote": "ملاحظة (اختيارية)",
+    "ownRecord": "أنت من أدخل هذا السجل؛ يجب أن يعتمده شخص آخر.",
+    "verify": "اعتماد",
+    "verified": "تم اعتماد العملية.",
+    "correct": "تصحيح القيم",
+    "correctIntro": "تُحفظ القيم الأصلية التي أدخلها السائق. يُسجل التصحيح وسببه في السجل التاريخي.",
+    "correctReason": "سبب التصحيح",
+    "saveCorrection": "حفظ التصحيح",
+    "corrected": "تم حفظ التصحيح. يجب اعتماد السجل مرة أخرى.",
+    "reject": "رفض",
+    "rejectReason": "سبب الرفض",
+    "rejected": "تم رفض العملية.",
+    "history": "السجل التاريخي",
+    "backToList": "العودة إلى العمليات",
+    "conflictTitle": "عدّله شخص آخر",
+    "conflict": "تغيّر هذا السجل أثناء عرضه. أعد التحميل لرؤية أحدث نسخة.",
+    "reload": "إعادة التحميل",
+    "created": "تم تسجيل العملية.",
+    "quantityL": "الكمية (لتر)",
+    "quantityM3": "الكمية (م³)",
+    "useSuggested": "استخدام {{value}} (الكمية × السعر)",
+    "stationOther": "محطة أخرى (الاسم)",
+    "saveAndAddPhotos": "حفظ وإضافة الصور",
+    "actions": {
+      "transaction.create": "أُرسلت",
+      "transaction.verify": "اعتُمدت",
+      "transaction.reject": "رُفضت",
+      "transaction.correct": "صُححت",
+      "attachment.add": "أُضيفت صورة"
+    }
+  },
+  "rules": {
+    "title": "قواعد الفحص",
+    "intro": "فحوصات تُطبق على كل سجل تزود. التنبيه يحوّل السجل للمراجعة، والخطأ يرفضه. يمكن ضبط الحدود أثناء فترة التجربة.",
+    "rule": "القاعدة",
+    "enabled": "مفعّلة",
+    "severity": "الأثر",
+    "thresholds": "الحدود",
+    "sev": {
+      "info": "معلومة",
+      "warning": "مراجعة",
+      "error": "رفض"
+    },
+    "params": {
+      "tolerance_minutes": "السماحية (دقائق)",
+      "max_km_per_day": "أقصى كم في اليوم",
+      "min_km": "مسموح دائماً (كم)",
+      "tolerance_pct": "السماحية (%)",
+      "tolerance_abs": "السماحية (جنيه)",
+      "window_hours": "النافذة (ساعات)",
+      "quantity_tolerance_pct": "سماحية الكمية (%)",
+      "max_hours": "أقصى تأخير (ساعات)",
+      "max_distance": "أقصى اختلاف (بت)"
+    }
+  },
+  "consumption": {
+    "title": "استهلاك الوقود",
+    "transactions": "سجلات التزود",
+    "none": "لا توجد بيانات كافية بعد: يحتاج الحساب تعبئتين كاملتين للخزان.",
+    "stream": {
+      "liquid": "وقود سائل",
+      "cng": "غاز طبيعي"
+    },
+    "per100": {
+      "L": "لتر/100 كم",
+      "m3": "م³/100 كم"
+    },
+    "baseline": "المتوقع {{value}}",
+    "basis": "{{km}} كم، {{valid}} من {{total}} فترة (المعتمدة فقط)",
+    "costPerKm": "{{value}} جنيه/كم",
+    "period": "نهاية الفترة",
+    "distance": "المسافة",
+    "quantity": "الوقود",
+    "rate": "لكل 100 كم",
+    "notes": "ملاحظات",
+    "issue": {
+      "odometer_inconsistent": "خطأ في العداد",
+      "bi_fuel": "وقود مزدوج",
+      "multiple_drivers": "تغيير السائق",
+      "unverified": "غير معتمدة بعد"
+    },
+    "issueHelp": {
+      "odometer_inconsistent": "العداد يرجع للخلف أو لا يتقدم؛ هذه الفترة مستبعدة.",
+      "bi_fuel": "المركبة تعمل بوقودين فلا تُعرف المسافة لكل وقود؛ مستبعدة من الأرقام.",
+      "multiple_drivers": "تغيّر سائق المركبة خلال هذه الفترة.",
+      "unverified": "بعض التعبئات غير معتمدة بعد؛ قد يتغير الرقم."
     }
   }
 }

@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — Phase 4 (2026-12-01)
+- Fuel transactions: submission (idempotent), verification queue, verify / correct (with reason, original values kept) / reject (with reason), separation of duties, optimistic locking, full history.
+- 17 configurable validation rules (odometer, tank capacity, official price, total, fuel type, duplicates, late entry, assignment, photos), editable on a Validation rules page.
+- Photo evidence: upload with type/size checks, exact and near-identical reuse detection, EXIF/GPS-free served copies, originals kept.
+- Consumption engine (full-to-full, liquid and CNG streams) with per-vehicle figures against the baseline; reconciliation workbook.
+- Manual entry of paper receipts on the web.
+- Migration `0004`: `validation_rules`, `consumption_segments`.
+
 ### Added — Phase 3 (2026-12-01)
 - Vehicles: create, edit, search (any plate spelling), filters; plate normalisation for Arabic plates; bi-fuel and CNG rules.
 - Driver assignments with handover, end, and full history; overlap protection.

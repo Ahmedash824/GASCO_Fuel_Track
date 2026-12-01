@@ -4,6 +4,7 @@ Never pass secrets (passwords, tokens, hashes) in before/after.
 """
 
 import uuid
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -26,13 +27,18 @@ USER_AUDIT_FIELDS = (
 )
 
 
+def snapshot_value(value: Any) -> Any:
+    """JSON-safe value: None/bool/int/str unchanged; datetimes ISO; UUID, Decimal -> str."""
+    if value is None or isinstance(value, bool | int | str):
+        return value
+    if isinstance(value, datetime | date):
+        return value.isoformat()
+    return str(value)
+
+
 def snapshot(obj: object, fields: tuple[str, ...]) -> dict[str, Any]:
-    """JSON-safe copy of selected attributes (UUID, Decimal, date -> str)."""
-    snap: dict[str, Any] = {}
-    for field in fields:
-        value = getattr(obj, field)
-        snap[field] = value if value is None or isinstance(value, bool | int | str) else str(value)
-    return snap
+    """JSON-safe copy of selected attributes."""
+    return {field: snapshot_value(getattr(obj, field)) for field in fields}
 
 
 def user_snapshot(user: User) -> dict[str, Any]:

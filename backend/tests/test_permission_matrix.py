@@ -8,9 +8,11 @@ in Phase 3).
 """
 
 import re
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -18,15 +20,18 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.permissions import ROLE_PERMISSIONS
+from app.core.storage import LocalStorage
 from app.main import create_app
-from app.models import Device, DriverProfile, User, VehicleAssignment
+from app.models import Attachment, Device, DriverProfile, FuelTransaction, User, VehicleAssignment
 from tests import factories as f
 
 ROLES = ["driver", "supervisor", "fleet_admin", "manager", "auditor", "sys_admin"]
 ALL = frozenset(ROLES)
 STAFF = ALL - {"driver"}
 USER_ADMINS = frozenset({"sys_admin", "fleet_admin"})  # users:manage, devices:manage, org:manage
-FLEET_ADMINS = frozenset({"fleet_admin"})  # fleet:manage
+FLEET_ADMINS = frozenset({"fleet_admin"})  # fleet:manage, rules:manage
+SUBMITTERS = frozenset({"driver", "supervisor", "fleet_admin"})  # tx:submit
+VERIFIERS = frozenset({"supervisor", "fleet_admin"})  # tx:verify
 
 # Reachable without an access token (they authenticate by other means or are public).
 PUBLIC = {
@@ -153,6 +158,46 @@ MATRIX: list[Case] = [
     Case("GET", "/api/v1/drivers/{driver_id}/assignments", STAFF),
     Case("GET", "/api/v1/imports/{kind}/template", FLEET_ADMINS),
     Case("POST", "/api/v1/imports/{kind}", FLEET_ADMINS),  # empty body -> 422 when allowed
+    # --- fuel transactions (Phase 4)
+    Case(
+        "POST",
+        "/api/v1/transactions",
+        SUBMITTERS,
+        {
+            "client_uuid": "{new_uuid}",
+            "vehicle_id": "{vehicle_id}",
+            "fueled_at": "{recent}",
+            "odometer_km": 60_000,
+            "quantity": "30",
+            "fuel_type": "diesel",
+            "fill_type": "full",
+        },
+    ),
+    Case("GET", "/api/v1/transactions", ALL),  # drivers: own submissions only
+    Case("GET", "/api/v1/transactions/{tx_id}", ALL),  # the matrix driver submitted it
+    Case("POST", "/api/v1/transactions/{tx_id}/verify", VERIFIERS, {"version": "{tx_version}"}),
+    Case(
+        "POST",
+        "/api/v1/transactions/{tx_id}/reject",
+        VERIFIERS,
+        {"version": "{tx_version}", "reason": "matrix"},
+    ),
+    Case(
+        "POST",
+        "/api/v1/transactions/{tx_id}/correct",
+        VERIFIERS,
+        {"version": "{tx_version}", "reason": "matrix", "changes": {"quantity": "31"}},
+    ),
+    Case("POST", "/api/v1/transactions/{tx_id}/attachments", SUBMITTERS),  # empty -> 422
+    Case("GET", "/api/v1/attachments/{attachment_id}/content", ALL),
+    Case("GET", "/api/v1/vehicles/{vehicle_id}/consumption", STAFF),
+    Case("GET", "/api/v1/validation-rules", STAFF),
+    Case(
+        "PATCH",
+        "/api/v1/validation-rules/{code}",
+        FLEET_ADMINS,
+        {"params": {"tolerance_pct": 6}},
+    ),
 ]
 
 
@@ -171,7 +216,7 @@ def test_every_route_is_in_the_matrix() -> None:
 
 
 def _dummy_path(path: str) -> str:
-    path = path.replace("{kind}", "vehicles")
+    path = path.replace("{kind}", "vehicles").replace("{code}", "OVER_TANK")
     return re.sub(r"\{[a-z_]+\}", "00000000-0000-0000-0000-000000000001", path)
 
 
@@ -182,7 +227,7 @@ def test_no_route_reachable_without_token(client: TestClient, method: str, path:
 
 
 @pytest.fixture
-def world(db: Session) -> dict[str, Any]:
+def world(db: Session, storage: LocalStorage) -> dict[str, Any]:
     """One department + area; one actor per role inside it; a driver target with a
     device; a vehicle assigned to that driver; a second, unassigned driver; a station."""
     dept, area = f.department(db), f.area(db)
@@ -205,15 +250,45 @@ def world(db: Session) -> dict[str, Any]:
     )
     db.add(device)
     vehicle = f.vehicle(db, department_id=dept.id, area_id=area.id)
+    # The matrix driver drives the vehicle and has submitted one transaction with a photo.
+    actor_profile = DriverProfile(user_id=actors["driver"].id)
+    db.add(actor_profile)
     db.flush()
     assignment = VehicleAssignment(
         vehicle_id=vehicle.id,
-        driver_id=profile.id,
+        driver_id=actor_profile.id,
         assigned_from=datetime.now(UTC) - timedelta(days=30),
     )
     db.add(assignment)
     station = f.station(db)
+    tx = FuelTransaction(
+        client_uuid=uuid.uuid4(),
+        vehicle_id=vehicle.id,
+        driver_id=actor_profile.id,
+        submitted_by=actors["driver"].id,
+        source="mobile",
+        fueled_at=datetime.now(UTC) - timedelta(hours=5),
+        odometer_km=55_000,
+        quantity=Decimal("40"),
+        unit="L",
+        fuel_type="diesel",
+        fill_type="full",
+        payment_method="fuel_card",
+        status="submitted",
+    )
+    db.add(tx)
     db.flush()
+    attachment = Attachment(
+        transaction_id=tx.id,
+        kind="receipt",
+        storage_key=f"originals/{tx.id}/a.jpg",
+        mime="image/jpeg",
+        size_bytes=4,
+        sha256="0" * 64,
+    )
+    db.add(attachment)
+    db.flush()
+    storage.put(f"served/{tx.id}/{attachment.id}.jpg", b"\xff\xd8\xff\xd9")
     ids = {
         "user_id": target.id,
         "device_id": device.id,
@@ -225,8 +300,17 @@ def world(db: Session) -> dict[str, Any]:
         "assignment_id": assignment.id,
         "station_id": station.id,
         "kind": "vehicles",
+        "code": "OVER_TANK",
+        "tx_id": tx.id,
+        "attachment_id": attachment.id,
+        "new_uuid": uuid.uuid4(),
+        "recent": (datetime.now(UTC) - timedelta(hours=1)).isoformat(),
     }
-    return {"actors": actors, "ids": {k: str(v) for k, v in ids.items()}}
+    return {
+        "actors": actors,
+        "ids": {k: str(v) for k, v in ids.items()},
+        "tx_version": tx.version,
+    }
 
 
 def _fill(value: Any, ids: dict[str, str]) -> Any:
@@ -236,6 +320,15 @@ def _fill(value: Any, ids: dict[str, str]) -> Any:
         return value
     if isinstance(value, dict):
         return {k: _fill(v, ids) for k, v in value.items()}
+    return value
+
+
+def _versions(value: Any, version: int) -> Any:
+    """Replace the "{tx_version}" placeholder with the integer version."""
+    if value == "{tx_version}":
+        return version
+    if isinstance(value, dict):
+        return {k: _versions(v, version) for k, v in value.items()}
     return value
 
 
@@ -253,7 +346,10 @@ def test_role_access(
     for placeholder, key in case.alias.items():
         ids[placeholder] = ids[key]
     r = client.request(
-        case.method, _fill(case.path, ids), headers=auth(actor), json=_fill(case.body, ids)
+        case.method,
+        _fill(case.path, ids),
+        headers=auth(actor),
+        json=_versions(_fill(case.body, ids), world["tx_version"]),
     )
     if role in case.allowed:
         assert r.status_code not in (401, 403, 404), f"{role} denied: {r.status_code} {r.text}"
@@ -264,12 +360,13 @@ def test_role_access(
 def test_role_permission_table_is_pinned() -> None:
     """Endpoints are also guarded in the service layer, so an accidental grant in
     ROLE_PERMISSIONS might not show up in the HTTP matrix above. Pin the table itself."""
-    read = {"users:read", "org:read", "fleet:read"}
+    read = {"users:read", "org:read", "fleet:read", "tx:read"}
     user_admin = {"users:manage", "devices:manage", "org:manage"}
+    verifier = {"tx:submit", "tx:verify"}
     expected = {
-        "driver": set(),
-        "supervisor": read,
-        "fleet_admin": read | user_admin | {"fleet:manage"},
+        "driver": {"tx:read", "tx:submit"},
+        "supervisor": read | verifier,
+        "fleet_admin": read | user_admin | verifier | {"fleet:manage", "rules:manage"},
         "manager": read,
         "auditor": read,
         "sys_admin": read | user_admin,
