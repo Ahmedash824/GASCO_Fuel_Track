@@ -15,6 +15,7 @@
   consumption segments are rebuilt.
 """
 
+import hashlib
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -358,11 +359,22 @@ def attach_photo(
     storage: Storage,
     device_id: uuid.UUID | None,
     ip: str | None,
-) -> Attachment:
-    if tx.status in (TransactionStatus.VERIFIED, TransactionStatus.REJECTED):
-        raise TxError("invalid_status", 409)  # evidence is fixed once reviewed
+) -> tuple[Attachment, bool]:
+    """Return (attachment, created). Uploading the same file to the same transaction again
+    (a phone retrying after a lost response) returns the existing attachment, whatever the
+    record's status is by now, so the retry is harmless."""
     if actor.role == Role.DRIVER and tx.submitted_by != actor.id:
         raise TxError("transaction_not_found", 404)
+    existing = db.scalars(
+        select(Attachment).where(
+            Attachment.transaction_id == tx.id,
+            Attachment.sha256 == hashlib.sha256(data).hexdigest(),
+        )
+    ).first()
+    if existing is not None:
+        return existing, False
+    if tx.status in (TransactionStatus.VERIFIED, TransactionStatus.REJECTED):
+        raise TxError("invalid_status", 409)  # evidence is fixed once reviewed
     count = len(db.scalars(select(Attachment.id).where(Attachment.transaction_id == tx.id)).all())
     if count >= MAX_ATTACHMENTS:
         raise TxError("too_many_attachments")
@@ -404,7 +416,7 @@ def attach_photo(
         after={"attachment_id": str(attachment_id), "kind": kind, "sha256": photo.sha256},
         ip=ip,
     )
-    return attachment
+    return attachment, True
 
 
 def served_key(attachment: Attachment) -> str:

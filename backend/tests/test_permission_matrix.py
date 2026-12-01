@@ -39,6 +39,7 @@ PUBLIC = {
     ("POST", "/api/v1/auth/login"),
     ("POST", "/api/v1/auth/refresh"),
     ("POST", "/api/v1/auth/logout"),
+    ("GET", "/api/v1/app/mobile-version"),  # the app checks it before signing in
 }
 
 
@@ -192,6 +193,8 @@ MATRIX: list[Case] = [
     Case("GET", "/api/v1/attachments/{attachment_id}/content", ALL),
     Case("GET", "/api/v1/vehicles/{vehicle_id}/consumption", STAFF),
     Case("GET", "/api/v1/validation-rules", STAFF),
+    # --- driver app (Phase 5): drivers only (staff hold tx:submit but get 403 drivers_only)
+    Case("GET", "/api/v1/me/driver-context", frozenset({"driver"})),
     Case(
         "PATCH",
         "/api/v1/validation-rules/{code}",

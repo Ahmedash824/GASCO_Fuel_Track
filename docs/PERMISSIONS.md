@@ -5,7 +5,7 @@ Source of truth: `backend/app/core/permissions.py` (role → permissions),
 "who may change what"). `backend/tests/test_permission_matrix.py` checks **every role
 against every endpoint** and fails the build if an endpoint is added without being listed.
 
-Status: Phase 4 (2026-12-01). Later phases add rows (reports, alerts, ...).
+Status: Phase 5 (2026-12-01). Later phases add rows (reports, alerts, ...).
 
 ## 1. Roles
 
@@ -83,6 +83,10 @@ Transactions follow the vehicle scope for staff; drivers see their own submissio
 | `POST /transactions/{id}/verify`, `/correct`, `/reject` | ❌ | ✅ ⁵ | ✅ ⁵ | ❌ | ❌ | ❌ |
 | `GET /vehicles/{id}/consumption`, `GET /validation-rules` | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `PATCH /validation-rules/{code}` | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| `GET /me/driver-context` (driver app) | ✅ | ❌ ⁶ | ❌ ⁶ | ❌ | ❌ | ❌ |
+| `GET /app/mobile-version` (*public*) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+⁶ Staff hold `tx:submit` but get `403 drivers_only`: the context is for the driver app.
 
 ³ Drivers must send a `device` (mobile app); web sign-in by a driver is refused with `device_required`.
 ⁴ Also allowed while a forced password change is pending; every other endpoint answers

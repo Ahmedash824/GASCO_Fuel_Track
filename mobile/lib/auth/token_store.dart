@@ -11,6 +11,10 @@ abstract class TokenStore {
   /// Identifies the phone to the server's device registry without collecting any
   /// hardware identifier (IMEI, serial, Android ID).
   Future<String> installId();
+
+  /// Cached profile (JSON) of the signed-in driver, for offline start-up.
+  Future<String?> readUser();
+  Future<void> writeUser(String? json);
 }
 
 /// Android Keystore-backed encrypted storage.
@@ -21,6 +25,15 @@ class SecureTokenStore implements TokenStore {
   final FlutterSecureStorage _storage;
   static const _refreshKey = 'refresh_token';
   static const _installKey = 'install_id';
+  static const _userKey = 'user';
+
+  @override
+  Future<String?> readUser() => _storage.read(key: _userKey);
+
+  @override
+  Future<void> writeUser(String? json) => json == null
+      ? _storage.delete(key: _userKey)
+      : _storage.write(key: _userKey, value: json);
 
   @override
   Future<String?> readRefreshToken() => _storage.read(key: _refreshKey);
@@ -53,7 +66,14 @@ class MemoryTokenStore implements TokenStore {
       {this.refreshToken, this.id = '0123456789abcdef0123456789abcdef'});
 
   String? refreshToken;
+  String? user;
   final String id;
+
+  @override
+  Future<String?> readUser() async => user;
+
+  @override
+  Future<void> writeUser(String? json) async => user = json;
 
   @override
   Future<String?> readRefreshToken() async => refreshToken;

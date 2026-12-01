@@ -1,11 +1,18 @@
 {
   "@@locale": "en",
   "appTitle": "GASCO FuelTrack",
-  "@appTitle": { "description": "Application name shown in the app bar" },
+  "@appTitle": {
+    "description": "Application name shown in the app bar"
+  },
   "welcome": "Welcome",
   "welcomeName": "Welcome, {name}",
-  "@welcomeName": { "placeholders": { "name": { "type": "String" } } },
-  "foundationNotice": "Fuel capture screens arrive in Phase 5.",
+  "@welcomeName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "loginTitle": "Driver sign-in",
   "employeeNo": "Employee number",
   "password": "Password",
@@ -29,5 +36,150 @@
   "errorDriversOnly": "This app is for drivers. Please use the FuelTrack web application.",
   "errorInvalidCurrentPassword": "The current password is incorrect.",
   "errorPasswordUnchanged": "The new password must be different from the current one.",
-  "errorWeakPassword": "The password does not meet the policy."
+  "errorWeakPassword": "The password does not meet the policy.",
+  "errorSessionExpired": "Your session ended. Please sign in again; saved fills are kept.",
+  "guideReceipt": "Fit the whole receipt inside the frame",
+  "guideOdometer": "Fit the odometer reading inside the frame",
+  "photoReceipt": "Receipt photo",
+  "photoOdometer": "Odometer photo",
+  "cameraError": "The camera is not available. Check the camera permission in the phone settings.",
+  "takePhoto": "Take photo",
+  "savedWillSend": "Saved. It will be sent automatically.",
+  "newFill": "New fill",
+  "unitL": "L",
+  "unitM3": "m³",
+  "fueledAt": "Fueling time",
+  "change": "Change",
+  "odometerKm": "Odometer (km)",
+  "lastOdometer": "Last recorded: {km} km",
+  "@lastOdometer": {
+    "placeholders": {
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "quantity": "Quantity",
+  "fillFull": "Full tank",
+  "fillPartial": "Partial",
+  "unitPrice": "Price per unit",
+  "total": "Total (EGP)",
+  "station": "Station",
+  "stationOther": "Other station",
+  "stationName": "Station name",
+  "receiptNo": "Receipt number",
+  "payment": "Payment",
+  "photosRequired": "Take both photos: the receipt and the odometer.",
+  "saveFill": "Save",
+  "fuelGasoline80": "Gasoline 80",
+  "fuelGasoline92": "Gasoline 92",
+  "fuelGasoline95": "Gasoline 95",
+  "fuelDiesel": "Diesel",
+  "fuelCng": "Natural gas",
+  "payFuelCard": "Fuel card",
+  "payCash": "Cash",
+  "payCoupon": "Coupon",
+  "payOther": "Other",
+  "statusSubmitted": "Sent",
+  "statusNeedsReview": "Under review",
+  "statusVerified": "Approved",
+  "statusRejected": "Rejected",
+  "hintClockWrong": "The phone clock is off by {minutes} minutes. Correct the date and time in the phone settings.",
+  "@hintClockWrong": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "hintFutureTime": "The fueling time is in the future.",
+  "hintOdoBelowLast": "The odometer is lower than the last reading ({last} km). Check the number.",
+  "@hintOdoBelowLast": {
+    "placeholders": {
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "hintOdoJump": "{km} km since the last fill. Check the number.",
+  "@hintOdoJump": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "hintOverTank": "More than the tank holds ({capacity}). Check the quantity.",
+  "@hintOverTank": {
+    "placeholders": {
+      "capacity": {
+        "type": "String"
+      }
+    }
+  },
+  "hintPriceDiffers": "The official price is {official}. Check the price.",
+  "@hintPriceDiffers": {
+    "placeholders": {
+      "official": {
+        "type": "String"
+      }
+    }
+  },
+  "hintTotalMismatch": "Quantity × price = {expected}. Check the total.",
+  "@hintTotalMismatch": {
+    "placeholders": {
+      "expected": {
+        "type": "String"
+      }
+    }
+  },
+  "failDuplicateReceipt": "This receipt was already recorded.",
+  "failVehicleNotAssigned": "This vehicle was not assigned to you at that time.",
+  "failValidation": "Refused by the checks (for example a time in the future).",
+  "failPhoto": "A photo could not be accepted. Contact your supervisor.",
+  "failAlreadyReviewed": "Already reviewed by the supervisor; the photo was not added.",
+  "failGeneric": "Not accepted ({code}). Contact your supervisor.",
+  "@failGeneric": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "logoutWithPending": "{count} fills are not sent yet. They stay on this phone and are sent after you sign in again. Sign out?",
+  "@logoutWithPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cancel": "Cancel",
+  "history": "My fills",
+  "offlineBanner": "No connection. You can keep recording; fills are sent when the connection returns.",
+  "failedBanner": "{count} fills need your attention.",
+  "@failedBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noContextYet": "Connect to the internet once to load your vehicles.",
+  "noVehicles": "No vehicle is assigned to you. Contact your supervisor.",
+  "recordFuel": "Record fuel",
+  "allSent": "Everything is sent",
+  "pendingCount": "{count} waiting to be sent",
+  "@pendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "waitingToSend": "Saved on the phone, waiting to be sent",
+  "remove": "Remove",
+  "historyOffline": "No connection: showing only what is on this phone.",
+  "noHistory": "No fills yet.",
+  "updateRequired": "A new version of the app is required. Ask your supervisor for the update; saved fills are kept."
 }

@@ -309,6 +309,7 @@ def correct_transaction(
 async def upload_attachment(
     tx_id: uuid.UUID,
     request: Request,
+    response: Response,
     kind: Literal["receipt", "odometer", "pump", "other"] = Query(),
     ctx: AuthContext = Depends(require_ctx(Permission.TX_SUBMIT)),
     db: Session = Depends(get_db),
@@ -318,7 +319,7 @@ async def upload_attachment(
     data = await request.body()
     tx = _visible(db, ctx.user, tx_id)
     try:
-        attachment = tx_service.attach_photo(
+        attachment, created = tx_service.attach_photo(
             db,
             actor=ctx.user,
             tx=tx,
@@ -332,6 +333,8 @@ async def upload_attachment(
         db.rollback()
         raise _http(exc) from None
     _commit(db)
+    if not created:
+        response.status_code = status.HTTP_200_OK  # same photo re-sent: nothing new stored
     return AttachmentOut.model_validate(attachment)
 
 

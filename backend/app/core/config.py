@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     # --- Photo evidence (Phase 4). A Docker volume in compose; never a public path.
     upload_dir: str = "/data/uploads"
 
+    # --- Driver app (Phase 5). Apps below min_version must update before submitting.
+    mobile_min_version: str = Field(default="0.1.0", pattern=r"^\d+\.\d+\.\d+$")
+    mobile_latest_version: str = Field(default="0.1.0", pattern=r"^\d+\.\d+\.\d+$")
+
     @model_validator(mode="after")
     def _production_secrets(self) -> Self:
         if self.environment == "production" and (

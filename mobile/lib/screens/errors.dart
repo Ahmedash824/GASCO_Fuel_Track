@@ -14,6 +14,7 @@ String errorText(AppLocalizations l10n, Object error) {
     'invalid_current_password' => l10n.errorInvalidCurrentPassword,
     'password_unchanged' => l10n.errorPasswordUnchanged,
     'weak_password' => l10n.errorWeakPassword,
+    'session_expired' => l10n.errorSessionExpired,
     _ => l10n.errorGeneric,
   };
 }

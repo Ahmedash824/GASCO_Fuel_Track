@@ -215,3 +215,19 @@ The brief lists a *Desktop Application* (administration) and a *Management Dashb
 | Consumption | Full-to-full per fuel stream (liquid / CNG), rebuilt per vehicle on every change. Vehicle figures = Σfuel ÷ Σdistance over valid **and fully verified** segments. Bi-fuel segments excluded (distance per fuel unknown) |
 | Decision taken (open question) | Bi-fuel vehicles: per-fuel consumption is informational only; to be confirmed by the user |
 | New dependency | `pillow` (backend) |
+
+### Phase 5 (2026-12-01): Driver mobile app
+
+| Topic | As built |
+|---|---|
+| Structure | `lib/api` (HTTP), `lib/auth` (session, secure token store), `lib/data` (models, SQLite outbox), `lib/sync` (sync service, photo files), `lib/capture` (camera, hints), `lib/screens` |
+| Offline | Captured fills go to a local SQLite outbox with their photos in the app's private folder; driver context (vehicles, last odometer, stations, prices, server time) cached for offline use. A driver who signed in before can open the app offline (profile cached in secure storage) |
+| Sync | Oldest first: `POST /transactions` (idempotent `client_uuid`), then each photo (idempotent per file), then local copies deleted. Network/5xx/408/429: exponential backoff 30 s → 30 min. Other 4xx: `failed` with the reason, shown to the driver, removable. Triggers: start-up, every minute while open, connectivity change, app resume, after each capture, pull-to-refresh |
+| Shared phones | Each queued fill carries its owner; only that driver's session sends it |
+| Sessions | Access token in memory; single-flight refresh (parallel refreshes would trip reuse detection); revoked session → sign-in again, outbox kept |
+| Evidence | `camera` plugin, full-screen preview with framing guide, no gallery; `ResolutionPreset.high` (receipts readable at a few hundred KB) |
+| Hints | On-device checks mirroring the server rules (odometer vs last, jump, tank, official price, total, future time, phone clock skew vs server time) |
+| Versioning | Public `GET /app/mobile-version`; apps below `FUELTRACK_MOBILE_MIN_VERSION` show "update required" (outbox kept) |
+| Release | Signed with a release key from git-ignored `android/key.properties`; release builds refuse to fall back to the debug key; HTTPS-only (cleartext allowed in debug builds only) |
+| Build | Gradle heap capped at 2 GB (template default exhausted the 8 GB Docker VM) |
+| New dependencies | Mobile: `camera`, `sqflite`, `path`, `path_provider`, `connectivity_plus` (dev: `sqflite_common_ffi`). Dart SDK floor raised to 3.6 |

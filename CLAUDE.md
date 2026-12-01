@@ -9,7 +9,9 @@ Full brief: `FUELTRACK_BRIEF.md`. Roadmap and current phase: `PROJECT_PLAN.md`.
 - Phase 1 (Foundation): complete, committed `c29166b` (2026-12-01).
 - Phase 2 (Auth & Users): complete, committed `3203265`.
 - Phase 3 (Fleet Master Data): complete, committed `b13fac9`.
-- **Phase 4 (Transactions, Validation, Consumption): complete and verified 2026-12-01, not yet committed. Awaiting approval for Phase 5.**
+- Phase 4 (Transactions, Validation, Consumption): complete, committed `44845b4`.
+- **Phase 5 (Driver mobile app): complete 2026-12-01, not yet committed; real-device and usability tests are the user's (docs/MOBILE_DEVICE_TEST.md). Awaiting approval for Phase 6.**
+- Android builds: run ALONE with `docker run --memory=5g`; Gradle heap is capped in `mobile/android/gradle.properties`. After killing a build, check `docker ps` for a leftover container. Release key files are git-ignored and must never be committed.
 - Rules and consumption method: `docs/VALIDATION_AND_CONSUMPTION.md`. Thresholds live in the `validation_rules` table, not in code.
 - CSV import guide: `docs/IMPORT_GUIDE.md`. Plates are always stored via `app/core/plates.normalise_plate`.
 - Permission matrix: `docs/PERMISSIONS.md`. Every new endpoint must be added to `backend/tests/test_permission_matrix.py`.

@@ -125,6 +125,54 @@ void main() {
         backend.bodyOf('/api/v1/auth/logout'), {'refresh_token': 'refresh-1'});
   });
 
+  test('offline start-up with a cached driver profile signs in offline',
+      () async {
+    store.refreshToken = 'saved';
+    store.user =
+        '{"id":"u-1","employee_no":"D-001","full_name_ar":"x","full_name_en":null,'
+        '"role":"driver","must_change_password":false}';
+    final offline = SessionController(
+      api: ApiClient(httpClient: offlineClient(), baseUrl: 'https://api.test'),
+      store: store,
+    );
+    await offline.restore();
+    expect(offline.status, SessionStatus.signedIn);
+    expect(offline.isOffline, isTrue);
+    expect(store.refreshToken, 'saved');
+  });
+
+  test(
+      'a revoked session ends at the next refresh; the profile cache is cleared',
+      () async {
+    backend.on('POST /api/v1/auth/login', 200, tokensJson());
+    await session.login('D-001', 'secret');
+    expect(store.user, isNotNull);
+    backend
+      ..on('GET /api/v1/me/driver-context', 401, {'detail': 'invalid_token'})
+      ..on('POST /api/v1/auth/refresh', 401,
+          {'detail': 'invalid_refresh_token'});
+    await expectLater(
+      session.authorized(session.api.driverContext),
+      throwsA(
+          isA<ApiException>().having((e) => e.code, 'code', 'session_expired')),
+    );
+    expect(session.status, SessionStatus.signedOut);
+    expect(store.user, isNull);
+  });
+
+  test(
+      'parallel calls share one refresh (refresh-token reuse would end the session)',
+      () async {
+    backend.on(
+        'POST /api/v1/auth/refresh', 200, tokensJson(refresh: 'rotated'));
+    store.refreshToken = 'old';
+    backend.on('GET /api/v1/me/driver-context', 200, contextJson());
+    await Future.wait([
+      session.authorized(session.api.driverContext),
+      session.authorized(session.api.driverContext),
+    ]);
+    expect(backend.calls('POST', '/api/v1/auth/refresh'), hasLength(1));
+  });
   test('install IDs are 32 hex chars and random', () {
     final a = newInstallId(Random(1));
     final b = newInstallId(Random(2));

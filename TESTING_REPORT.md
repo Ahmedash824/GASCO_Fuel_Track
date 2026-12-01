@@ -348,3 +348,72 @@ Each protection was broken on purpose in a throw-away copy of the code (host fil
 | Real receipt/odometer photos from drivers' phones | Synthetic images only; real photos come with the mobile app (Phase 5) |
 | Threshold values on real data | Defaults are judgement; tune during the pilot (rules page) |
 | Excel opening the reconciliation workbook | Formulas evaluated with `pycel` instead |
+
+## Phase 5 (2026-12-01): Driver Mobile App & Receipt Capture
+
+### Summary
+
+| Suite | Result |
+|---|---|
+| Backend: ruff, format, mypy (strict) | ✅ clean |
+| Backend: pytest | ✅ **604 passed** (Phase 4: 592); coverage **95%**; matrix now 51 endpoints × 6 roles |
+| Mobile: `dart format --set-exit-if-changed`, `flutter analyze` | ✅ no issues |
+| Mobile: `flutter test` | ✅ **39 passed**, 1 skipped (live test, run separately below) (Phase 2: 18) |
+| Mobile: debug APK | ✅ built (camera, SQLite, connectivity plugins compile) |
+| Mobile: signed release APK (arm64) | ✅ 20.3 MB, signed with the release key (`CN=GASCO FuelTrack`, SHA-256 `404f89cd…53d3`), permissions INTERNET, CAMERA, ACCESS_NETWORK_STATE only, no cleartext |
+| Web | No changes in Phase 5 |
+
+### Mobile tests added
+- `sync_test.dart` (9):
+  - captured offline, then sent when the signal returns (photos kept, then deleted);
+  - **a lost response never creates a duplicate**;
+  - a permanent refusal is shown and can be removed;
+  - validation reason kept;
+  - server errors retried without blocking other fills;
+  - expired token refreshed once;
+  - **a shared phone never sends another driver's fills**;
+  - driver context cached offline, clock skew detected;
+  - backoff schedule.
+- `queue_store_test.dart` (2): the real SQLite outbox (sqflite_common_ffi).
+- `hints_test.dart` (9): each instant hint, tank boundary, future time, clock.
+- `session_test.dart` (+3): offline sign-in from the cached profile; revoked session clears the cache; parallel calls share one refresh.
+- `app_test.dart` (7): login, vehicle list, **fill form** (hints, auto total, photos required, saved to the outbox), update-required screen, offline start-up.
+
+### Backend tests added
+- `test_mobile_api.py` (5): driver context (vehicles, last odometer with fallback, ended assignments excluded, prices, server time); drivers only; public version; **retry-safe photo upload** (same file returns the existing attachment, even after verification; a different file after verification is refused).
+
+### End-to-end against the running stack
+`test/live_api_test.dart`, run in a container on the compose network (`FUELTRACK_LIVE_API=http://web`), using the app's real sync code:
+1. `DEMO-D01` signs in (new device registered); the driver context is loaded.
+2. "Airplane mode": a fill with two photos is captured; sync fails; the item stays queued.
+3. Back online: sync sends it.
+4. Server check: one record, 2 photos, correct odometer.
+5. A late resend returns the same id.
+
+✅ Passed. Database check: 1 `mobile` record, 2 attachments, 1 row for the `client_uuid`, the device registered and active.
+
+### Mutation checks (mobile)
+| Break | Caught |
+|---|---|
+| Sync sends other drivers' items | ✅ |
+| New idempotency key on each resend | ✅ |
+| Parallel token refreshes | ✅ |
+
+### Bugs and problems found and fixed
+1. **The camera plugin added microphone and storage permissions.** Storage read would allow gallery access on older Android versions, against the camera-only evidence rule. Removed in the manifest (verified in the release APK).
+2. **The Gradle template default (8 GB heap + 4 GB metaspace) exhausted the 8 GB Docker VM.** It crashed the Docker engine during the release build, and a killed build's container kept running and consuming memory. Fixed by capping Gradle to 2 GB and Kotlin to 1 GB, running builds alone with `--memory=5g`, and building the release for arm64.
+3. Dart SDK floor raised to 3.6 (digit separators in tests).
+4. Test harness: lazily built form widgets and the app bar overlapping the photo tiles. The tests now scroll explicitly (not an app bug).
+
+### Not verified (needs a real phone: the user's part)
+Real-device and usability checks are scripted in `docs/MOBILE_DEVICE_TEST.md`:
+- camera and framing guide;
+- airplane mode;
+- duplicate on retry;
+- throttled network;
+- session end;
+- wrong clock;
+- RTL;
+- **median submission time < 90 s with 2–3 drivers**.
+
+Not possible here: no Android device or emulator on this machine. The release APK targets 64-bit ARM only (see `docs/MOBILE_RELEASE.md`).

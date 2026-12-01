@@ -4,6 +4,15 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — Phase 5 (2026-12-01)
+- Driver app: sign-in (also offline after a first sign-in), assigned vehicles, fuel capture with in-app camera (framing guide, no gallery), instant hints, offline outbox with automatic sync and retry, "My fills" history with review status and rejection reasons, phone-clock warning, update-required screen, Arabic/English.
+- Retry safety: a fill is never recorded twice (idempotent create and photo upload); a shared phone never sends one driver's fills under another account.
+- API: `GET /me/driver-context`, public `GET /app/mobile-version`; repeated photo uploads return the existing attachment.
+- Release signing (key outside Git; release builds refuse the debug key), installation guide, Arabic driver guide, real-device test script.
+
+### Changed — Phase 5
+- Android: microphone and storage permissions removed (camera only); Gradle memory capped for the build machine.
+
 ### Added — Phase 4 (2026-12-01)
 - Fuel transactions: submission (idempotent), verification queue, verify / correct (with reason, original values kept) / reject (with reason), separation of duties, optimistic locking, full history.
 - 17 configurable validation rules (odometer, tank capacity, official price, total, fuel type, duplicates, late entry, assignment, photos), editable on a Validation rules page.

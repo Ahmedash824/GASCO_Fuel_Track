@@ -212,3 +212,36 @@
 - Mantine `Select` labels both the input and its listbox; tests pick the `INPUT` element.
 
 **Status:** Phase 4 complete; awaiting approval for Phase 5. Not committed.
+## 2026-12-01: Phase 5: Driver Mobile App & Receipt Capture
+
+**Approval:** "commit phase 4 and proceed to phase 5". Phase 4 committed as `44845b4`. The work was interrupted twice: by a usage limit, then by a memory shortage (resumed on the user's instruction).
+
+**Built**
+- Backend:
+  - `GET /me/driver-context`;
+  - public `GET /app/mobile-version`;
+  - idempotent photo upload;
+  - settings `mobile_min_version` / `mobile_latest_version`.
+- Mobile:
+  - API client (generic transport, app endpoints);
+  - session (offline sign-in, single-flight refresh, profile cache);
+  - SQLite outbox and context cache;
+  - sync service (backoff, owner isolation, permanent failures);
+  - photo files; camera screen with framing guide;
+  - hints; fill form, home and history screens; update-required screen;
+  - Arabic/English strings;
+  - Android permissions (camera only); release signing config.
+- Docs: `docs/MOBILE_RELEASE.md`, `docs/DRIVER_GUIDE_AR.md`, `docs/MOBILE_DEVICE_TEST.md`.
+
+**Release key:** generated, `mobile/android/keystore/fueltrack-release.jks` + `mobile/android/key.properties` (git-ignored). **The user must back them up.**
+
+**Problems and fixes:** see TESTING_REPORT.md Phase 5. Most notable:
+- A killed background build left its Docker container running (4.7 GB), so memory stayed short. Stopping a background shell does not stop the container: check `docker ps` after a kill.
+- The release build crashed the Docker engine (Gradle template memory defaults). Docker Desktop was restarted; data volumes were unaffected.
+
+**Notes**
+- In widget tests, real file I/O needs `tester.runAsync` alternating with `pump`.
+- Mantine-style issues again: lazily built list children must be scrolled into view before `find`/`tap`.
+- The live API test is skipped in CI (no server); run it locally against the compose stack.
+
+**Status:** Phase 5 complete except the real-device and usability tests (user); awaiting approval for Phase 6. Not committed.
