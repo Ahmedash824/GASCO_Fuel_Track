@@ -181,5 +181,11 @@
   "remove": "Remove",
   "historyOffline": "No connection: showing only what is on this phone.",
   "noHistory": "No fills yet.",
-  "updateRequired": "A new version of the app is required. Ask your supervisor for the update; saved fills are kept."
+  "updateRequired": "A new version of the app is required. Ask your supervisor for the update; saved fills are kept.",
+  "readingReceipt": "Reading the receipt… you can keep typing.",
+  "@readingReceipt": {
+    "description": "Shown while the server reads the receipt photo (OCR pre-fill)."
+  },
+  "fromReceipt": "Read from the receipt, please confirm",
+  "fromReceiptCheck": "Read from the receipt but unsure, compare with the receipt"
 }

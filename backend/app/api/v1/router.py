@@ -6,6 +6,7 @@ from app.api.v1 import (
     health,
     imports,
     mobile,
+    ocr,
     org,
     transactions,
     users,
@@ -22,3 +23,4 @@ api_router.include_router(drivers.router)
 api_router.include_router(imports.router)
 api_router.include_router(transactions.router)
 api_router.include_router(mobile.router)
+api_router.include_router(ocr.router)

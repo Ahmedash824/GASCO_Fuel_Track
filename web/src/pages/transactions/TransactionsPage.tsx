@@ -37,6 +37,7 @@ const FLAG_FILTERS = [
   'PHOTO_SIMILAR',
   'DRIVER_NOT_ASSIGNED',
   'FUEL_TYPE_MISMATCH',
+  'OCR_MISMATCH',
 ];
 
 type View = 'pending' | 'all' | TxStatus;

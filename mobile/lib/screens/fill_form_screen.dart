@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' as intl;
 
 import '../capture/hints.dart';
 import '../capture/photo_capturer.dart';
+import '../capture/receipt_reader.dart';
 import '../data/models.dart';
 import '../l10n/app_localizations.dart';
 import '../sync/sync_service.dart';
@@ -18,12 +19,16 @@ class FillFormScreen extends StatefulWidget {
     required this.sync,
     required this.capturer,
     required this.vehicle,
+    this.reader,
     DateTime Function()? clock,
   }) : _clock = clock;
 
   final SyncService sync;
   final PhotoCapturer capturer;
   final DriverVehicle vehicle;
+
+  /// Reads the receipt photo to pre-fill values (Phase 7). Null: no pre-fill.
+  final ReceiptReader? reader;
   final DateTime Function()? _clock;
 
   @override
@@ -48,6 +53,12 @@ class _FillFormScreenState extends State<FillFormScreen> {
   bool _tried = false;
   bool _saving = false;
   final Map<String, String> _photos = {};
+
+  // OCR pre-fill: which fields were filled from the receipt, with the value put there and
+  // whether to check it. The mark disappears as soon as the driver changes the value.
+  bool _reading = false;
+  final Map<TextEditingController, OcrField> _fromReceipt = {};
+  String _officialPriceText = '';
 
   DateTime _now() => (widget._clock ?? DateTime.now)().toLocal();
 
@@ -80,6 +91,7 @@ class _FillFormScreenState extends State<FillFormScreen> {
   void _prefillPrice() {
     final official = widget.sync.context?.prices[_fuel];
     _price.text = official == null ? '' : official.toStringAsFixed(3);
+    _officialPriceText = _price.text;
   }
 
   void _autoTotal() {
@@ -130,8 +142,56 @@ class _FillFormScreenState extends State<FillFormScreen> {
 
   Future<void> _takePhoto(String kind) async {
     final path = await widget.capturer.capture(context, kind);
-    if (path != null) setState(() => _photos[kind] = path);
+    if (path == null) return;
+    setState(() => _photos[kind] = path);
+    if (kind == 'receipt' && widget.reader != null) await _readReceipt(path);
   }
+
+  /// Pre-fill from the receipt photo, without ever overwriting what the driver typed.
+  /// The driver confirms every value: OCR only saves typing.
+  Future<void> _readReceipt(String path) async {
+    setState(() => _reading = true);
+    final read = await widget.reader!.read(path);
+    if (!mounted) return;
+    setState(() {
+      // Photo retaken meanwhile: this reading is stale, the newer one is still running.
+      if (_photos['receipt'] != path) return;
+      _reading = false;
+      if (read == null) return;
+      bool untouched(TextEditingController c) =>
+          c.text.trim().isEmpty ||
+          _fromReceipt[c]?.value == c.text ||
+          (c == _price && c.text == _officialPriceText) ||
+          (c == _total && !_totalEdited);
+      final targets = {
+        'quantity': _quantity,
+        'unit_price': _price,
+        'total_amount': _total,
+        'receipt_no': _receipt,
+      };
+      for (final MapEntry(key: name, value: c) in targets.entries) {
+        final field = read[name];
+        if (field == null || !untouched(c)) continue;
+        if (c == _total) _totalEdited = true; // keep the receipt's total
+        c.text = field.value;
+        _fromReceipt[c] = field;
+      }
+    });
+  }
+
+  /// Helper line under a field filled from the receipt (null when it was not, or the
+  /// driver has changed it since).
+  String? _receiptNote(TextEditingController c, AppLocalizations l10n) {
+    final field = _fromReceipt[c];
+    if (field == null || field.value != c.text) return null;
+    return field.check ? l10n.fromReceiptCheck : l10n.fromReceipt;
+  }
+
+  TextStyle? _receiptNoteStyle(TextEditingController c) =>
+      _fromReceipt[c]?.check == true
+          ? TextStyle(
+              color: Colors.orange.shade800, fontWeight: FontWeight.w600)
+          : null;
 
   Future<void> _save() async {
     setState(() => _tried = true);
@@ -214,6 +274,20 @@ class _FillFormScreenState extends State<FillFormScreen> {
                 ],
               ],
             ),
+            if (_reading)
+              Padding(
+                key: const Key('reading-receipt'),
+                padding: const EdgeInsets.only(top: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const LinearProgressIndicator(),
+                    const SizedBox(height: 4),
+                    Text(l10n.readingReceipt,
+                        style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
             const SizedBox(height: 16),
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -262,6 +336,8 @@ class _FillFormScreenState extends State<FillFormScreen> {
               decoration: InputDecoration(
                 labelText: '${l10n.quantity} ($unit)',
                 errorText: required(_quantity.text),
+                helperText: _receiptNote(_quantity, l10n),
+                helperStyle: _receiptNoteStyle(_quantity),
               ),
             ),
             const SizedBox(height: 12),
@@ -287,7 +363,12 @@ class _FillFormScreenState extends State<FillFormScreen> {
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     textDirection: TextDirection.ltr,
-                    decoration: InputDecoration(labelText: l10n.unitPrice),
+                    decoration: InputDecoration(
+                      labelText: l10n.unitPrice,
+                      helperText: _receiptNote(_price, l10n),
+                      helperStyle: _receiptNoteStyle(_price),
+                      helperMaxLines: 2,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -299,7 +380,12 @@ class _FillFormScreenState extends State<FillFormScreen> {
                         const TextInputType.numberWithOptions(decimal: true),
                     textDirection: TextDirection.ltr,
                     onChanged: (_) => _totalEdited = true,
-                    decoration: InputDecoration(labelText: l10n.total),
+                    decoration: InputDecoration(
+                      labelText: l10n.total,
+                      helperText: _receiptNote(_total, l10n),
+                      helperStyle: _receiptNoteStyle(_total),
+                      helperMaxLines: 2,
+                    ),
                   ),
                 ),
               ],
@@ -323,9 +409,14 @@ class _FillFormScreenState extends State<FillFormScreen> {
               ),
             const SizedBox(height: 12),
             TextField(
+              key: const Key('receipt-no'),
               controller: _receipt,
               textDirection: TextDirection.ltr,
-              decoration: InputDecoration(labelText: l10n.receiptNo),
+              decoration: InputDecoration(
+                labelText: l10n.receiptNo,
+                helperText: _receiptNote(_receipt, l10n),
+                helperStyle: _receiptNoteStyle(_receipt),
+              ),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(

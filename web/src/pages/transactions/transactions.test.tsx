@@ -118,6 +118,51 @@ describe('verification screen', () => {
     expect(await screen.findByRole('img', { name: 'الإيصال' })).toHaveAttribute('src', 'blob:photo');
   });
 
+  it('shows what OCR read from the receipt: matches, differences and unsure values', async () => {
+    api('supervisor', {
+      'GET /api/v1/transactions/tx-1': {
+        body: detail({
+          ocr: { status: 'done', engine: 'paddle', error: null, check_below: 0.85 },
+          ocr_values: {
+            quantity: { value: '40.00', confidence: 0.97, source: 'ocr' }, // = 40.00
+            total_amount: { value: '700.00', confidence: 0.95, source: 'ocr' }, // ≠ 620.00
+            unit_price: { value: '15.50', confidence: 0.6, source: 'ocr' }, // unsure
+            receipt_no: { value: 'R-0001', confidence: 0.9, source: 'ocr' }, // = R-1
+          },
+          validation_flags: [
+            {
+              code: 'OCR_MISMATCH',
+              severity: 'info',
+              details: { fields: [{ field: 'total_amount', entered: '620.00', ocr: '700.00' }] },
+            },
+          ],
+        }),
+      },
+    });
+    renderApp('/transactions/tx-1');
+    const readings = await screen.findAllByTestId('ocr-reading');
+    const text = readings.map((r) => r.textContent);
+    expect(text).toContain('قراءة الإيصال آلياً: 40.00 · مطابق');
+    expect(text).toContain('قراءة الإيصال آلياً: 700.00 · مختلف');
+    expect(text).toContain('قراءة الإيصال آلياً: 15.50 · غير مؤكد، راجع الصورة');
+    expect(text).toContain('قراءة الإيصال آلياً: R-0001 · مطابق');
+    expect(screen.getByTestId('ocr-status')).toHaveTextContent('(paddle)');
+    expect(
+      screen.getByText('يختلف عن الإيصال (قراءة آلية): الإجمالي: المُدخل 620.00، الإيصال 700.00'),
+    ).toBeInTheDocument();
+  });
+
+  it('says when the receipt is still being read, and shows no OCR column before', async () => {
+    api('supervisor', {
+      'GET /api/v1/transactions/tx-1': {
+        body: detail({ ocr: { status: 'queued', engine: null, error: null, check_below: 0.85 } }),
+      },
+    });
+    renderApp('/transactions/tx-1');
+    expect(await screen.findByTestId('ocr-status')).toHaveTextContent('جارٍ قراءة الإيصال آلياً');
+    expect(screen.queryByTestId('ocr-reading')).not.toBeInTheDocument();
+  });
+
   it('verifies with the version the user saw', async () => {
     const fetchMock = api('supervisor', {
       'POST /api/v1/transactions/tx-1/verify': { body: detail({ status: 'verified', version: 4 }) },

@@ -134,7 +134,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('photo-receipt')));
     await tester.tap(find.byKey(const Key('photo-odometer')));
-    await tester.pumpAndSettle();
+    await _settle(
+        tester); // the receipt is offered to OCR (unmocked here: no pre-fill)
     await tester.enterText(find.byKey(const Key('odometer')), '50500');
     await tester.enterText(find.byKey(const Key('quantity')), '40');
     await tester.pumpAndSettle();
@@ -157,6 +158,86 @@ void main() {
     expect({for (final p in item.photos) p.kind}, {'receipt', 'odometer'});
     expect(item.state, QueueState.pending);
     expect(find.byKey(const Key('sync')), findsOneWidget);
+  });
+
+  testWidgets(
+      'the receipt photo pre-fills empty fields, marks unsure ones, '
+      'and never overwrites what the driver typed', (tester) async {
+    final h = await _start(tester, locale: const Locale('en'));
+    Map<String, Object?> field(String v, {bool check = false}) => {
+          'value': v,
+          'confidence': check ? 0.42 : 0.97,
+          'source': 'ocr',
+          'check': check,
+        };
+    h.backend
+      ..on('POST /api/v1/auth/login', 200, tokensJson())
+      ..on('POST /api/v1/ocr/scans', 202, {
+        'id': 'scan-1',
+        'status': 'done',
+        'error': null,
+        'fields': {
+          'quantity': field('41.20'),
+          'unit_price': field('15.50'),
+          'total_amount': field('638.60', check: true),
+          'receipt_no': field('415002'),
+        },
+      });
+    await _signIn(tester, h);
+    await _openForm(tester);
+
+    // The driver typed the quantity before taking the photo: it is kept.
+    await tester.enterText(find.byKey(const Key('quantity')), '40');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('photo-receipt')));
+    await _settle(tester);
+
+    // The receipt number sits further down the (lazily built) form.
+    await tester.scrollUntilVisible(find.byKey(const Key('receipt-no')), 200,
+        scrollable: find.byType(Scrollable).first);
+    TextField input(String key) =>
+        tester.widget<TextField>(find.byKey(Key(key)));
+    String text(String key) => input(key).controller!.text;
+    String? note(String key) => input(key).decoration!.helperText;
+    const confirm = 'Read from the receipt, please confirm';
+    const unsure = 'Read from the receipt but unsure, compare with the receipt';
+    expect(text('quantity'), '40');
+    expect(note('quantity'), isNull);
+    expect(text('price'), '15.50'); // replaced the official price pre-fill
+    expect(note('price'), confirm);
+    expect(text('total'), '638.60');
+    expect(note('total'), unsure);
+    expect(text('receipt-no'), '415002');
+    expect(note('receipt-no'), confirm);
+    expect(find.byKey(const Key('reading-receipt')), findsNothing);
+
+    // Correcting a pre-filled value removes its mark.
+    await tester.enterText(find.byKey(const Key('total')), '620.00');
+    await tester.pumpAndSettle();
+    expect(note('total'), isNull);
+    expect(h.backend.calls('POST', '/api/v1/ocr/scans'), hasLength(1));
+  });
+
+  testWidgets('without OCR on the server the form works as before',
+      (tester) async {
+    final h = await _start(tester, locale: const Locale('en'));
+    h.backend
+      ..on('POST /api/v1/auth/login', 200, tokensJson())
+      ..on('POST /api/v1/ocr/scans', 503, {'detail': 'ocr_unavailable'});
+    await _signIn(tester, h);
+    await _openForm(tester);
+    await tester.tap(find.byKey(const Key('photo-receipt')));
+    await _settle(tester);
+    expect(find.byKey(const Key('reading-receipt')), findsNothing);
+    expect(find.textContaining('Read from the receipt'), findsNothing);
+    await tester.scrollUntilVisible(find.byKey(const Key('receipt-no')), 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('receipt-no')))
+            .controller!
+            .text,
+        isEmpty);
   });
 
   testWidgets('a too-old app version blocks the app', (tester) async {

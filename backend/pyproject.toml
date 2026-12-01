@@ -17,6 +17,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# OCR worker only (Phase 7); the API image does not install these.
+ocr = [
+    "paddlepaddle==3.3.1",  # CPU build
+    "paddleocr==3.7.0",
+]
 dev = [
     "pytest>=9.0.3,<10",  # 9.0.3: security fix (pip-audit, Phase 6)
     "pytest-cov>=5,<7",
@@ -43,12 +48,20 @@ ignore = ["B008"]  # FastAPI Depends() in defaults is idiomatic
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]
 "migrations/**" = ["E501"]
+# Fixed tesseract command lines (no user input reaches the arguments).
+"app/ocr/tesseract.py" = ["S603", "S607"]
+"scripts/prefetch_ocr_models.py" = ["S603", "S607"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["migrations/"]
+
+[[tool.mypy.overrides]]
+# OCR engine libraries exist only in the worker image.
+module = ["numpy", "numpy.*", "paddleocr", "paddleocr.*"]
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = ["tests.*"]

@@ -1,6 +1,8 @@
 # GASCO FuelTrack — local development stack.
 #   docker compose up -d --build      -> http://localhost:8080  (web)  /api/docs (API)
-# Production overrides (TLS, backups) are added in Phase 6.
+# Production: docker-compose.prod.yml (Phase 6).
+# OCR worker (Phase 7, about 1-2 GB RAM): set FUELTRACK_OCR_ENABLED=true in .env, then
+#   docker compose --profile ocr up -d --build
 
 name: fueltrack
 
@@ -47,6 +49,20 @@ services:
       timeout: 5s
       retries: 10
 
+  worker:
+    profiles: ["ocr"]
+    build: { context: ./backend, target: worker-dev }
+    env_file: .env
+    environment:
+      FUELTRACK_OCR_ENABLED: "true"
+    # Source mounted like the API; models from a volume so rebuilds do not re-download them.
+    volumes: ["./backend:/app", "uploads:/data/uploads", "paddlex:/opt/paddlex"]
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+    mem_limit: 3g
+
   web:
     build: { context: ./web }
     depends_on:
@@ -58,3 +74,5 @@ services:
 volumes:
   db-data:
   uploads:
+  paddlex:
+    name: fueltrack-paddlex

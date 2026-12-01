@@ -169,6 +169,23 @@ class ApiClient {
     return (json['items'] as List<dynamic>).cast<Map<String, dynamic>>();
   }
 
+  /// OCR pre-fill (Phase 7): send the receipt photo; poll [ocrScan] for the values.
+  Future<Map<String, dynamic>> startOcrScan(
+          String accessToken, List<int> bytes) async =>
+      (await _send(
+        'POST',
+        '/api/v1/ocr/scans',
+        bytes: bytes,
+        contentType: 'image/jpeg',
+        accessToken: accessToken,
+        timeout: const Duration(seconds: 30),
+      ))
+          .json!;
+
+  Future<Map<String, dynamic>> ocrScan(String accessToken, String id) async =>
+      (await _send('GET', '/api/v1/ocr/scans/$id', accessToken: accessToken))
+          .json!;
+
   Future<Map<String, dynamic>> mobileVersion() async =>
       (await _send('GET', '/api/v1/app/mobile-version')).json!;
 

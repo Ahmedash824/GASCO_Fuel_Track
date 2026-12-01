@@ -22,7 +22,15 @@ from sqlalchemy.orm import Session
 from app.core.permissions import ROLE_PERMISSIONS
 from app.core.storage import LocalStorage
 from app.main import create_app
-from app.models import Attachment, Device, DriverProfile, FuelTransaction, User, VehicleAssignment
+from app.models import (
+    Attachment,
+    Device,
+    DriverProfile,
+    FuelTransaction,
+    OcrResult,
+    User,
+    VehicleAssignment,
+)
 from tests import factories as f
 
 ROLES = ["driver", "supervisor", "fleet_admin", "manager", "auditor", "sys_admin"]
@@ -195,6 +203,10 @@ MATRIX: list[Case] = [
     Case("GET", "/api/v1/validation-rules", STAFF),
     # --- driver app (Phase 5): drivers only (staff hold tx:submit but get 403 drivers_only)
     Case("GET", "/api/v1/me/driver-context", frozenset({"driver"})),
+    # --- OCR pre-fill (Phase 7). OCR is off in tests, so an allowed POST gets 503.
+    # A scan is visible to the user who sent it only: each role polls its own scan.
+    Case("POST", "/api/v1/ocr/scans", SUBMITTERS),
+    Case("GET", "/api/v1/ocr/scans/{scan_id}", SUBMITTERS, alias={"scan_id": "own_scan_id"}),
     Case(
         "PATCH",
         "/api/v1/validation-rules/{code}",
@@ -292,6 +304,12 @@ def world(db: Session, storage: LocalStorage) -> dict[str, Any]:
     db.add(attachment)
     db.flush()
     storage.put(f"served/{tx.id}/{attachment.id}.jpg", b"\xff\xd8\xff\xd9")
+    scans = {}
+    for role, actor in actors.items():
+        scan = OcrResult(purpose="prefill", requested_by=actor.id, sha256="1" * 64)
+        db.add(scan)
+        db.flush()
+        scans[f"scan_id:{role}"] = scan.id
     ids = {
         "user_id": target.id,
         "device_id": device.id,
@@ -308,6 +326,7 @@ def world(db: Session, storage: LocalStorage) -> dict[str, Any]:
         "attachment_id": attachment.id,
         "new_uuid": uuid.uuid4(),
         "recent": (datetime.now(UTC) - timedelta(hours=1)).isoformat(),
+        **scans,
     }
     return {
         "actors": actors,
@@ -346,6 +365,7 @@ def test_role_access(
 ) -> None:
     actor: User = world["actors"][role]
     ids = dict(world["ids"])
+    ids["own_scan_id"] = ids[f"scan_id:{role}"]
     for placeholder, key in case.alias.items():
         ids[placeholder] = ids[key]
     r = client.request(

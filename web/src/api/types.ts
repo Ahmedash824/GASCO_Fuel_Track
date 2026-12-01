@@ -289,9 +289,24 @@ export interface HistoryEntry {
   reason: string | null;
 }
 
+/** One value read from the receipt photo (Phase 7). */
+export interface OcrValue {
+  value: string;
+  confidence: number;
+  source: 'ocr' | 'derived';
+}
+
+export interface OcrInfo {
+  status: 'queued' | 'running' | 'done' | 'failed' | null;
+  engine: string | null;
+  error: string | null;
+  check_below: number;
+}
+
 export interface TransactionDetail extends Transaction {
   driver_values: Record<string, unknown>;
-  ocr_values: Record<string, unknown> | null;
+  ocr_values: Record<string, OcrValue> | null;
+  ocr?: OcrInfo | null;
   attachments: TxAttachment[];
   history: HistoryEntry[];
 }

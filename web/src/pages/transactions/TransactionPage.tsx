@@ -36,6 +36,7 @@ import {
 } from '../../api/endpoints';
 import type {
   FuelType,
+  OcrValue,
   TransactionDetail,
   TxAttachment,
   TxValues,
@@ -44,7 +45,8 @@ import { FUEL_TYPES } from '../../api/types';
 import { useAuth, useMe } from '../../auth/AuthContext';
 import { cairoLocalToIso, errorMessage, formatDateTime, toCairoLocalInput } from '../../format';
 import { useLoad } from '../../hooks';
-import { flagText, quantityText, StatusBadge } from './shared';
+import { flagText, OcrReading, ocrState, quantityText, StatusBadge } from './shared';
+import type { OcrState } from './shared';
 
 const SEVERITY_ALERT = { info: 'gray', warning: 'orange', error: 'red' } as const;
 
@@ -202,10 +204,26 @@ export function TransactionPage() {
     );
   };
 
-  // Values table: current value, and the driver's original where it differs.
+  // Values table: current value, the driver's original where it differs, and what OCR read
+  // from the receipt photo (Phase 7).
   const dv = d.driver_values;
-  const rows: { label: string; value: string; original?: string }[] = [
+  const checkBelow = d.ocr?.check_below ?? 0.85;
+  const ocrFor = (
+    key: string,
+    current: string | null,
+    kind: 'number' | 'text' | 'date',
+  ): { value: OcrValue; state: OcrState } | undefined => {
+    const value = d.ocr_values?.[key];
+    return value ? { value, state: ocrState(value, current, kind, checkBelow) } : undefined;
+  };
+  const rows: {
+    label: string;
+    value: string;
+    original?: string;
+    ocr?: { value: OcrValue; state: OcrState };
+  }[] = [
     {
+      ocr: ocrFor('fueled_date', toCairoLocalInput(new Date(d.fueled_at)).slice(0, 10), 'date'),
       label: t('tx.col.fueledAt'),
       value: formatDateTime(d.fueled_at, lang),
       original:
@@ -222,6 +240,7 @@ export function TransactionPage() {
           : undefined,
     },
     {
+      ocr: ocrFor('quantity', d.quantity, 'number'),
       label: t('tx.col.quantity'),
       value: quantityText(t, d.quantity, d.unit),
       original:
@@ -230,6 +249,7 @@ export function TransactionPage() {
           : undefined,
     },
     {
+      ocr: ocrFor('unit_price', d.unit_price, 'number'),
       label: t('tx.col.unitPrice'),
       value: d.unit_price ?? '—',
       original:
@@ -238,6 +258,7 @@ export function TransactionPage() {
           : undefined,
     },
     {
+      ocr: ocrFor('total_amount', d.total_amount, 'number'),
       label: t('tx.col.total'),
       value: d.total_amount ?? '—',
       original:
@@ -248,7 +269,11 @@ export function TransactionPage() {
     },
     { label: t('vehicles.col.fuel'), value: t(`fuel.${d.fuel_type}`) },
     { label: t('tx.col.fill'), value: t(`tx.fill.${d.fill_type}`) },
-    { label: t('tx.col.receipt'), value: d.receipt_no ?? '—' },
+    {
+      label: t('tx.col.receipt'),
+      value: d.receipt_no ?? '—',
+      ocr: ocrFor('receipt_no', d.receipt_no, 'text'),
+    },
     { label: t('tx.col.station'), value: d.station_name_raw ?? '—' },
     { label: t('tx.col.payment'), value: t(`tx.payment.${d.payment_method}`) },
     { label: t('tx.col.driver'), value: d.driver_name_ar ?? '—' },
@@ -343,11 +368,24 @@ export function TransactionPage() {
                         ({t('tx.driverEntered')}: {r.original})
                       </Text>
                     )}
+                    {r.ocr && (
+                      <div>
+                        <OcrReading ocr={r.ocr.value} state={r.ocr.state} />
+                      </div>
+                    )}
                   </Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
           </Table>
+          {d.ocr?.status && (
+            <Text size="xs" c="dimmed" data-testid="ocr-status">
+              {t(`ocr.status.${d.ocr.status}`, {
+                engine: d.ocr.engine ?? '',
+                error: d.ocr.error ?? '',
+              })}
+            </Text>
+          )}
 
           <Title order={4}>{t('tx.checks')}</Title>
           {d.validation_flags.length === 0 && (

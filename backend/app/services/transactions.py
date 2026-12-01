@@ -36,7 +36,7 @@ from app.models import (
 from app.models.analytics import Severity
 from app.models.identity import Role
 from app.models.transactions import TransactionSource, TransactionStatus
-from app.services import audit, consumption, photos
+from app.services import audit, consumption, ocr, photos
 from app.services.fleet import visible_vehicles_clause
 from app.services.validation import Flag, evaluate, load_rules, worst
 
@@ -416,6 +416,7 @@ def attach_photo(
         after={"attachment_id": str(attachment_id), "kind": kind, "sha256": photo.sha256},
         ip=ip,
     )
+    ocr.enqueue_attachment(db, attachment, tx.submitted_by)  # receipts only; no-op if OCR off
     return attachment, True
 
 

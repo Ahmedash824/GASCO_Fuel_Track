@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../capture/photo_capturer.dart';
+import '../capture/receipt_reader.dart';
 import '../data/models.dart';
 import '../l10n/app_localizations.dart';
 import '../sync/sync_service.dart';
@@ -165,6 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     sync: sync,
                                     capturer: widget.capturer,
                                     vehicle: v,
+                                    reader: ServerReceiptReader(widget.session),
                                   ),
                                 ),
                               ),

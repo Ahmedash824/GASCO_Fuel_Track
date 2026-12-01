@@ -26,6 +26,7 @@ from app.models import (
     ValidationRule,
     Vehicle,
 )
+from app.schemas.ocr import OcrInfo
 from app.schemas.transactions import (
     AttachmentOut,
     ConsumptionOut,
@@ -42,7 +43,7 @@ from app.schemas.transactions import (
     TxPage,
     VerifyIn,
 )
-from app.services import audit, consumption
+from app.services import audit, consumption, ocr
 from app.services import transactions as tx_service
 from app.services.fleet import FleetRuleError, get_visible_vehicle
 from app.services.transactions import TxError
@@ -122,10 +123,24 @@ def _detail(db: Session, tx: FuelTransaction) -> TxDetail:
         .order_by(AuditLog.at, AuditLog.id)
     ).all()
     actors = _names(db, {r.actor_id for r in rows if r.actor_id})
+    receipts = [a.id for a in attachments if a.kind == "receipt"]
+    latest = ocr.latest_for_attachments(db, receipts)
+    job = latest.get(receipts[-1]) if receipts else None
+    ocr_info = (
+        OcrInfo(
+            status=job.status,
+            engine=job.engine,
+            error=job.error,
+            check_below=ocr.check_threshold(db),
+        )
+        if job is not None
+        else None
+    )
     return TxDetail(
         **base.model_dump(),
         driver_values=tx.driver_values,
         ocr_values=tx.ocr_values,
+        ocr=ocr_info,
         attachments=[AttachmentOut.model_validate(a) for a in attachments],
         history=[
             HistoryEntry(

@@ -13,6 +13,7 @@ Flags never change the submitted values. They are stored on the transaction
 (`validation_flags`) and recomputed whenever the transaction or a neighbour changes.
 """
 
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -120,6 +121,17 @@ RULE_DEFAULTS: dict[str, tuple[str, dict[str, Any], str]] = {
         "warning",
         {"max_distance": 4},
         "A near-identical photo is attached to another transaction.",
+    ),
+    # Phase 7. Seeded as "info" until OCR accuracy is measured on real receipts.
+    "OCR_MISMATCH": (
+        "info",
+        {
+            "min_confidence": 0.85,
+            "tolerance_pct": 2,
+            "fields": ["quantity", "unit_price", "total_amount", "receipt_no", "fueled_date"],
+        },
+        "A value differs from what OCR read on the receipt photo "
+        "(only confident OCR readings are compared).",
     ),
 }
 
@@ -272,6 +284,18 @@ def evaluate(db: Session, tx: FuelTransaction, rules: Rules | None = None) -> li
         if diff > max(abs_tol, expected * pct_tol / 100):
             add("TOTAL_MISMATCH", total=tx.total_amount, expected=expected)
 
+    # --- OCR (Phase 7): what the receipt photo says vs what was entered
+    if tx.ocr_values and rules.active("OCR_MISMATCH") is not None:
+        differences = ocr_mismatches(
+            tx,
+            tx.ocr_values,
+            min_confidence=float(rules.param("OCR_MISMATCH", "min_confidence")),
+            tolerance_pct=Decimal(str(rules.param("OCR_MISMATCH", "tolerance_pct"))),
+            fields=list(rules.param("OCR_MISMATCH", "fields")),
+        )
+        if differences:
+            add("OCR_MISMATCH", fields=differences)
+
     # --- responsibility
     if tx.driver_id is not None:
         assigned = db.scalars(
@@ -307,6 +331,51 @@ def evaluate(db: Session, tx: FuelTransaction, rules: Rules | None = None) -> li
                 add("PHOTO_SIMILAR", kind=photo.kind, other_tx=similar)
 
     return flags
+
+
+def _receipt_key(value: str) -> str:
+    """Receipt numbers compare without separators, case, or zero padding of each number
+    ("A-0045" = "A45"; "1005" stays "1005")."""
+    compact = "".join(ch for ch in value.upper() if ch.isalnum())
+    return re.sub(r"\d+", lambda m: m.group().lstrip("0") or "0", compact)
+
+
+def ocr_mismatches(
+    tx: FuelTransaction,
+    ocr_values: dict[str, Any],
+    *,
+    min_confidence: float,
+    tolerance_pct: Decimal,
+    fields: list[str],
+) -> list[dict[str, Any]]:
+    """Fields where a confident OCR reading differs from the transaction's value. Values
+    OCR derived (computed, not read) and low-confidence readings are never compared, and
+    a field the transaction leaves empty is not a mismatch (MISSING_RECEIPT_DATA covers it).
+    """
+    out: list[dict[str, Any]] = []
+    for name in fields:
+        proposal = ocr_values.get(name)
+        if not isinstance(proposal, dict) or proposal.get("source") != "ocr":
+            continue
+        if float(proposal.get("confidence", 0)) < min_confidence:
+            continue
+        ocr_value = str(proposal.get("value", ""))
+        if name == "fueled_date":
+            entered: Any = tx.fueled_at.astimezone(CAIRO).date().isoformat()
+            differs = entered != ocr_value
+        elif name == "receipt_no":
+            entered = tx.receipt_no
+            differs = entered is not None and _receipt_key(entered) != _receipt_key(ocr_value)
+        else:
+            entered = getattr(tx, name, None)
+            try:
+                read = Decimal(ocr_value)
+            except (ArithmeticError, ValueError):
+                continue
+            differs = entered is not None and _pct_diff(Decimal(entered), read) > tolerance_pct
+        if differs:
+            out.append({"field": name, "entered": _jsonable(entered), "ocr": ocr_value})
+    return out
 
 
 def _similar_photo(

@@ -425,8 +425,10 @@
       "PRICE_MISMATCH": "{{unit_price}} vs official {{official}}",
       "TOTAL_MISMATCH": "{{total}} vs expected {{expected}}",
       "LATE_SUBMISSION": "{{hours}} hours after the fueling",
-      "POSSIBLE_DUPLICATE": "another fill of {{other_quantity}} close in time"
-    }
+      "POSSIBLE_DUPLICATE": "another fill of {{other_quantity}} close in time",
+      "OCR_MISMATCH": "{{field}}: entered {{entered}}, receipt {{ocr}}"
+    },
+    "OCR_MISMATCH": "Differs from receipt (OCR)"
   },
   "tx": {
     "title": "Fuel transactions",
@@ -587,6 +589,26 @@
       "bi_fuel": "The vehicle runs on two fuels, so the distance per fuel is unknown; excluded from figures.",
       "multiple_drivers": "The vehicle changed driver during this period.",
       "unverified": "Some fills are not verified yet; the figure may change."
+    }
+  },
+  "ocr": {
+    "column": "Read from receipt",
+    "match": "matches",
+    "differs": "differs",
+    "check": "unsure, check the photo",
+    "derived": "calculated",
+    "status": {
+      "queued": "Reading the receipt…",
+      "running": "Reading the receipt…",
+      "done": "Receipt read automatically ({{engine}}). OCR only assists: the photo is the reference.",
+      "failed": "The receipt could not be read automatically ({{error}}). Check the photo."
+    },
+    "field": {
+      "quantity": "Quantity",
+      "unit_price": "Unit price",
+      "total_amount": "Total",
+      "receipt_no": "Receipt no.",
+      "fueled_date": "Date"
     }
   }
 }

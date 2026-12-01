@@ -8,6 +8,7 @@ from typing import Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.fleet import FuelTypeLiteral
+from app.schemas.ocr import OcrInfo
 
 FillLiteral = Literal["full", "partial"]
 PaymentLiteral = Literal["fuel_card", "cash", "coupon", "other"]
@@ -175,6 +176,7 @@ class HistoryEntry(BaseModel):
 class TxDetail(TxOut):
     driver_values: dict[str, Any]
     ocr_values: dict[str, Any] | None
+    ocr: OcrInfo | None = None  # Phase 7: state of the receipt's OCR, None if never queued
     attachments: list[AttachmentOut]
     history: list[HistoryEntry]
 

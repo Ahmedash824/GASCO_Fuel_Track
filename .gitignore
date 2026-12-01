@@ -35,7 +35,8 @@ mobile/**/*.keystore
 mobile/**/key.properties
 
 # Real data must never enter git
-data/
+/data/
+# (anchored: mobile/lib/data/ is source code)
 uploads/
 *.apk
 

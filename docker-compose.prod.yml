@@ -7,6 +7,7 @@
 # - prod images: no source mounts, non-root, 2 API workers, no API docs
 # - the API connects with a least-privilege DB role; migrations run as the owner
 # - log rotation, restart policies, memory limits
+# - OCR worker (Phase 7): reads receipts on this server; no internet access needed
 
 name: ${COMPOSE_PROJECT_NAME:-fueltrack}
 
@@ -62,6 +63,7 @@ services:
       FUELTRACK_DATABASE_URL: postgresql+psycopg://${FUELTRACK_APP_DB_ROLE:-fueltrack_app}:${FUELTRACK_APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
       FUELTRACK_MOBILE_MIN_VERSION: ${FUELTRACK_MOBILE_MIN_VERSION:-0.1.0}
       FUELTRACK_MOBILE_LATEST_VERSION: ${FUELTRACK_MOBILE_LATEST_VERSION:-0.1.0}
+      FUELTRACK_OCR_ENABLED: ${FUELTRACK_OCR_ENABLED:-true}
     volumes:
       - uploads:/data/uploads
     read_only: true
@@ -75,6 +77,29 @@ services:
       timeout: 5s
       retries: 10
     mem_limit: 1g
+
+  worker:
+    build: { context: ./backend, target: worker }
+    image: fueltrack-worker:${FUELTRACK_VERSION:-latest}
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      FUELTRACK_ENVIRONMENT: production
+      FUELTRACK_LOG_LEVEL: ${FUELTRACK_LOG_LEVEL:-INFO}
+      FUELTRACK_JWT_SECRET: ${FUELTRACK_JWT_SECRET:?set in .env.prod}
+      FUELTRACK_DATABASE_URL: postgresql+psycopg://${FUELTRACK_APP_DB_ROLE:-fueltrack_app}:${FUELTRACK_APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
+      FUELTRACK_OCR_ENABLED: "true"
+      FUELTRACK_OCR_ENGINE: ${FUELTRACK_OCR_ENGINE:-paddle}
+    volumes:
+      - uploads:/data/uploads
+    read_only: true
+    tmpfs: ["/tmp"]
+    # No ports, and it needs no internet: models are inside the image.
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    mem_limit: 3g
+    cpus: 2
 
   web:
     build:

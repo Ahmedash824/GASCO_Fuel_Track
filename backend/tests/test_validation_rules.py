@@ -178,7 +178,7 @@ def test_rule_params_are_validated(
 def test_rules_list_and_permissions(client: TestClient, auth: Auth, w: World) -> None:
     rules = client.get("/api/v1/validation-rules", headers=auth(w.manager)).json()
     assert {r["code"] for r in rules} >= {"ODO_ROLLBACK", "OVER_TANK", "PHOTO_REUSED"}
-    assert len(rules) == 17
+    assert len(rules) == 18  # 17 + OCR_MISMATCH (Phase 7)
     r = client.patch(
         "/api/v1/validation-rules/OVER_TANK", headers=auth(w.supervisor), json={"enabled": False}
     )

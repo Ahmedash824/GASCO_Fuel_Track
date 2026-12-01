@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     mobile_min_version: str = Field(default="0.1.0", pattern=r"^\d+\.\d+\.\d+$")
     mobile_latest_version: str = Field(default="0.1.0", pattern=r"^\d+\.\d+\.\d+$")
 
+    # --- OCR (Phase 7). Off unless an OCR worker runs; then the API queues receipts and
+    # the phone may ask for pre-fill. The engine is chosen by measurement (OCR_EVALUATION.md).
+    ocr_enabled: bool = False
+    ocr_engine: Literal["tesseract", "paddle"] = "paddle"
+    # A driver waiting for pre-fill gives up after this; older pre-fill jobs are dropped.
+    ocr_prefill_ttl_seconds: int = Field(default=120, ge=10, le=3600)
+    ocr_prefill_per_10min: int = Field(default=20, ge=1, le=500)
+
     @model_validator(mode="after")
     def _production_secrets(self) -> Self:
         if self.environment == "production" and (
