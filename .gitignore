@@ -1,5 +1,8 @@
 # Secrets / local config
 .env
+.env.prod
+deploy/tls/
+backups/
 *.local
 
 # Python

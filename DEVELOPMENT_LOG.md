@@ -244,4 +244,47 @@
 - Mantine-style issues again: lazily built list children must be scrolled into view before `find`/`tap`.
 - The live API test is skipped in CI (no server); run it locally against the compose stack.
 
-**Status:** Phase 5 complete except the real-device and usability tests (user); awaiting approval for Phase 6. Not committed.
+**Status:** Phase 5 complete except the real-device and usability tests (user). Committed `6deda41`.
+
+## 2026-12-01: Phase 6: Pilot Release 1 (Security Baseline, Deployment & Go-Live)
+
+**Approach.** GASCO IT has not yet provided the VM, certificate or phone network path. Everything that does not depend on them was built and then **rehearsed end to end on a local production stack**:
+- separate compose project `fueltrack_prodtest`;
+- self-signed certificate;
+- ports 8081/8443.
+
+The IT-dependent steps are written into the runbook as **[IT]** items.
+
+**Built:**
+- Production stack: `docker-compose.prod.yml`, `.env.prod.example`, nginx `prod.conf` / `security-headers-prod.conf` / `proxy.conf`, web Dockerfile `NGINX_CONF` build argument.
+- Prod API image:
+  - scripts copied in;
+  - 2 workers;
+  - no server header;
+  - docs hidden in production.
+- Least-privilege DB role: `deploy/db/10-app-role.sh`, `backend/scripts/grant_app_role.py`, run by `migrate` after every upgrade.
+- Backups: `deploy/backup.sh`, `deploy/restore.sh`, `deploy/systemd/fueltrack-backup.{service,timer}`.
+- Checks: `deploy/checks/security_smoke.py`, `deploy/checks/load_smoke.py`.
+- Docs: `docs/RUNBOOK.md`, `docs/SECURITY_REVIEW.md`, `docs/UAT_SCRIPTS.md`, `docs/TRAINING.md`.
+
+**Findings fixed during the review:**
+1. **Forgeable client IP in the audit log.**
+   - nginx used `$proxy_add_x_forwarded_for`, which appends a client-sent `X-Forwarded-For`, and uvicorn trusted it.
+   - Fixed in dev and prod: nginx sets the header to `$remote_addr`.
+   - Verified: a forged address no longer reaches the audit log.
+2. **API responses had no `Cache-Control`.** Production now sends `no-store` on `/api`.
+3. **Dependency advisories.**
+   - The base image's pip 25.0.1 had 11 advisories → pip upgraded in the image.
+   - pytest 8.4.2 had one → pytest 9.x.
+   - Web and mobile: none.
+4. **The per-IP login limit was too strict for phones behind one VPN/NAT address.** Raised from 10/min to 30/min (burst 20); the per-account lockout still applies.
+5. **A failed backup left files that looked like a backup.**
+   - Found when Git Bash rewrote a container path.
+   - The script now removes partial files on any failure.
+
+**Notes:**
+- Git Bash rewrites `/data`-style arguments to `docker exec`. Use `MSYS_NO_PATHCONV=1` when running the deploy scripts from Windows. They are meant for the Linux VM.
+- The load test bypasses nginx (`http://api:8000`), because a single test machine would hit the per-IP limits by design.
+- The rehearsal stack and its secrets (`.env.prod`, `deploy/tls/`) are local and git-ignored. Remove the stack with `docker compose -f docker-compose.prod.yml --env-file .env.prod down -v`.
+
+**Status:** engineering complete. The Phase 6 Definition of Done (UAT signed off, restore proven on the real server, drivers submitting) needs GASCO IT and the pilot users. Not committed.

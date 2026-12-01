@@ -4,6 +4,21 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added — Phase 6 (2026-12-01)
+- Production stack `docker-compose.prod.yml` with HTTPS-only nginx (TLS 1.2+, HSTS, CSP, security headers, `no-store` on the API, login and API rate limits), non-root read-only API container, log rotation, memory limits.
+- Least-privilege database role for the API (`deploy/db/10-app-role.sh`, `scripts/grant_app_role.py`).
+- Encrypted backup and restore scripts with checksum verification, nightly systemd timer.
+- Post-deployment security check (29 checks) and load smoke test.
+- Docs: `RUNBOOK.md`, `SECURITY_REVIEW.md` (ASVS L2), `UAT_SCRIPTS.md`, `TRAINING.md`.
+
+### Changed — Phase 6
+- Production hides the API docs/OpenAPI schema and the uvicorn server header.
+- Base image pip upgraded (≥ 26.2) and pytest to 9.x (dependency scan findings).
+- Empty `FUELTRACK_*` environment variables are treated as unset (hardening; production already refused a short JWT secret).
+
+### Fixed — Phase 6
+- nginx appended a client-supplied `X-Forwarded-For`, so a client could forge the IP written to the audit log; nginx now overwrites it.
+
 ### Added — Phase 5 (2026-12-01)
 - Driver app: sign-in (also offline after a first sign-in), assigned vehicles, fuel capture with in-app camera (framing guide, no gallery), instant hints, offline outbox with automatic sync and retry, "My fills" history with review status and rejection reasons, phone-clock warning, update-required screen, Arabic/English.
 - Retry safety: a fill is never recorded twice (idempotent create and photo upload); a shared phone never sends one driver's fills under another account.

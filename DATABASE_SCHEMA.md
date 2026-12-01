@@ -113,7 +113,7 @@ Indexes and constraints:
 
 ### Platform
 
-**audit_log** (append-only: triggers `trg_audit_log_no_update_delete` and `trg_audit_log_no_truncate` reject UPDATE/DELETE/TRUNCATE for every role; a separate least-privilege app DB role is added in Phase 6): `id bigserial`, `at`, `actor_id`, `actor_role`, `action`, `entity`, `entity_id`, `before` jsonb, `after` jsonb, `reason`, `request_id`, `ip`.
+**audit_log** (append-only: triggers `trg_audit_log_no_update_delete` and `trg_audit_log_no_truncate` reject UPDATE/DELETE/TRUNCATE for every role; in production the API's role `fueltrack_app` also has only SELECT/INSERT on it, see below): `id bigserial`, `at`, `actor_id`, `actor_role`, `action`, `entity`, `entity_id`, `before` jsonb, `after` jsonb, `reason`, `request_id`, `ip`.
 
 **jobs** *(Phase 7)*: managed by the queue library.
 
@@ -128,3 +128,14 @@ Indexes and constraints:
 | Quantity exceeds tank capacity | Validation flag (high severity) |
 | Price changes | `fuel_prices` effective-dated |
 | Late or backdated submission | `fueled_at` vs `received_at` gap flagged |
+
+## Database roles (production, Phase 6)
+
+No schema change in Phase 6 (no new migration).
+
+| Role | Used by | Privileges |
+|---|---|---|
+| `POSTGRES_USER` (owner) | `migrate` service, backups, restore | Owns all objects; runs Alembic |
+| `fueltrack_app` | API | CONNECT, schema USAGE (no CREATE); SELECT/INSERT/UPDATE/DELETE on all tables except: `audit_log` SELECT/INSERT only, `alembic_version` none; sequences USAGE/SELECT. No TRUNCATE, no DDL |
+
+The role is created once when the data volume is initialised (`deploy/db/10-app-role.sh`). `scripts/grant_app_role.py` revokes and re-grants on every table after each migration, so new tables are covered and drift is removed (tested in `tests/test_grant_app_role.py`). Development and tests keep using the owner role.

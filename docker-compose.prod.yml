@@ -1,0 +1,97 @@
+# GASCO FuelTrack - PRODUCTION stack (pilot VM). See docs/RUNBOOK.md.
+#
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Differences from the development stack:
+# - HTTPS only (nginx prod.conf, certificate in ./deploy/tls), HSTS, CSP, rate limits
+# - prod images: no source mounts, non-root, 2 API workers, no API docs
+# - the API connects with a least-privilege DB role; migrations run as the owner
+# - log rotation, restart policies, memory limits
+
+name: ${COMPOSE_PROJECT_NAME:-fueltrack}
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env.prod}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env.prod}
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env.prod}
+      FUELTRACK_APP_DB_ROLE: ${FUELTRACK_APP_DB_ROLE:-fueltrack_app}
+      FUELTRACK_APP_DB_PASSWORD: ${FUELTRACK_APP_DB_PASSWORD:?set in .env.prod}
+      TZ: UTC
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./deploy/db/10-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+    mem_limit: 1g
+
+  migrate:
+    build: { context: ./backend, target: prod }
+    image: fueltrack-api:${FUELTRACK_VERSION:-latest}
+    logging: *logging
+    environment:
+      FUELTRACK_ENVIRONMENT: production
+      FUELTRACK_JWT_SECRET: ${FUELTRACK_JWT_SECRET:?set in .env.prod}
+      # The schema owner, used only here.
+      FUELTRACK_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      FUELTRACK_APP_DB_ROLE: ${FUELTRACK_APP_DB_ROLE:-fueltrack_app}
+    command: ["sh", "-c", "alembic upgrade head && python -m scripts.grant_app_role"]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    image: fueltrack-api:${FUELTRACK_VERSION:-latest}
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      FUELTRACK_ENVIRONMENT: production
+      FUELTRACK_LOG_LEVEL: ${FUELTRACK_LOG_LEVEL:-INFO}
+      FUELTRACK_JWT_SECRET: ${FUELTRACK_JWT_SECRET:?set in .env.prod}
+      FUELTRACK_DATABASE_URL: postgresql+psycopg://${FUELTRACK_APP_DB_ROLE:-fueltrack_app}:${FUELTRACK_APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
+      FUELTRACK_MOBILE_MIN_VERSION: ${FUELTRACK_MOBILE_MIN_VERSION:-0.1.0}
+      FUELTRACK_MOBILE_LATEST_VERSION: ${FUELTRACK_MOBILE_LATEST_VERSION:-0.1.0}
+    volumes:
+      - uploads:/data/uploads
+    read_only: true
+    tmpfs: ["/tmp"]
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/v1/health', timeout=3).status==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    mem_limit: 1g
+
+  web:
+    build:
+      context: ./web
+      args: { NGINX_CONF: prod.conf }
+    image: fueltrack-web:${FUELTRACK_VERSION:-latest}
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - "${FUELTRACK_BIND:-0.0.0.0}:${FUELTRACK_HTTP_PORT:-80}:80"
+      - "${FUELTRACK_BIND:-0.0.0.0}:${FUELTRACK_HTTPS_PORT:-443}:443"
+    volumes:
+      - ${FUELTRACK_TLS_DIR:-./deploy/tls}:/etc/nginx/tls:ro
+    mem_limit: 256m
+
+volumes:
+  db-data:
+  uploads:

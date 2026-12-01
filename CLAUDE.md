@@ -10,7 +10,9 @@ Full brief: `FUELTRACK_BRIEF.md`. Roadmap and current phase: `PROJECT_PLAN.md`.
 - Phase 2 (Auth & Users): complete, committed `3203265`.
 - Phase 3 (Fleet Master Data): complete, committed `b13fac9`.
 - Phase 4 (Transactions, Validation, Consumption): complete, committed `44845b4`.
-- **Phase 5 (Driver mobile app): complete 2026-12-01, not yet committed; real-device and usability tests are the user's (docs/MOBILE_DEVICE_TEST.md). Awaiting approval for Phase 6.**
+- Phase 5 (Driver mobile app): complete, committed `6deda41`; real-device and usability tests are the user's (docs/MOBILE_DEVICE_TEST.md).
+- **Phase 6 (Pilot release): engineering complete 2026-12-01, not yet committed. Go-live needs GASCO IT (VM, certificate, phone network path, off-VM backups) and UAT sign-off. Awaiting approval for Phase 7.**
+- Production: `docker-compose.prod.yml` + `.env.prod` (git-ignored), runbook `docs/RUNBOOK.md`, security review `docs/SECURITY_REVIEW.md`. Local rehearsal uses `COMPOSE_PROJECT_NAME=fueltrack_prodtest` (ports 8081/8443). Run `deploy/checks/security_smoke.py` after any change to nginx or deployment config.
 - Android builds: run ALONE with `docker run --memory=5g`; Gradle heap is capped in `mobile/android/gradle.properties`. After killing a build, check `docker ps` for a leftover container. Release key files are git-ignored and must never be committed.
 - Rules and consumption method: `docs/VALIDATION_AND_CONSUMPTION.md`. Thresholds live in the `validation_rules` table, not in code.
 - CSV import guide: `docs/IMPORT_GUIDE.md`. Plates are always stored via `app/core/plates.normalise_plate`.

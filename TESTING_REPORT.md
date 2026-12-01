@@ -417,3 +417,67 @@ Real-device and usability checks are scripted in `docs/MOBILE_DEVICE_TEST.md`:
 - **median submission time < 90 s with 2–3 drivers**.
 
 Not possible here: no Android device or emulator on this machine. The release APK targets 64-bit ARM only (see `docs/MOBILE_RELEASE.md`).
+
+## Phase 6 (2026-12-01): Pilot Release 1 (Security Baseline, Deployment & Go-Live)
+
+All production checks ran against a **local rehearsal of the production stack**: `docker-compose.prod.yml`, prod images, a self-signed certificate and the least-privilege DB role.
+
+### Summary
+
+| Check | Result |
+|---|---|
+| Backend: ruff, format, mypy (strict, app + scripts) | ✅ clean |
+| Backend: pytest | ✅ **609 passed** (Phase 5: 604), coverage **96%** |
+| Web / mobile | No source changes in Phase 6 (53 web, 39 mobile tests unchanged) |
+| Security smoke on the deployed stack | ✅ **29/29** |
+| Browser under the production CSP | ✅ no console errors; login, transactions, vehicles, rules pages; the verification photo decoded and displayed (blob URL); refresh cookie `Secure; HttpOnly; SameSite=Strict` |
+| DB role privileges (as `fueltrack_app`) | ✅ SELECT/INSERT allowed; UPDATE/DELETE on audit_log, DROP, CREATE, ALTER, TRUNCATE, reading alembic_version all **refused** |
+| Backup encrypted | ✅ no `PGDMP`/`JFIF` signatures in the output files; SHA-256 manifest |
+| Backup failure handling | ✅ a failing run removed its partial files and reported `backup FAILED` |
+| **Restore drill** | ✅ stack and volumes **destroyed**, empty stack started, restored. Fingerprints (row counts + MD5 of key columns for users, vehicles, transactions, attachments, segments and audit_log, plus SHA-256 over all photo files) **identical** before and after. Security smoke 28/28 on the restored system (before the no-store check was added); audit_log append-only trigger still active |
+| Load smoke (20 drivers × 5 fills with photos + 3 supervisors polling, concurrently) | ✅ 0 errors, 25 s. p95: submit 1.19 s, photo 0.76 s, history 1.38 s, queue 0.68 s |
+| Dependency scans | ✅ pip-audit (prod image) 0 after the pip upgrade; npm audit 0; osv-scanner (pubspec.lock, 89 packages) 0 |
+| Runbook commands | ✅ `create_admin` in the prod image (correctly refuses a second sys admin); checks image builds and runs |
+
+### Security smoke checks (`deploy/checks/security_smoke.py`)
+- **Transport:** HTTP → HTTPS redirect; TLS 1.1 refused.
+- **Headers:** HSTS, CSP, nosniff, X-Frame-Options, Permissions-Policy, no version in `Server`, `no-store` on the API.
+- **Surface:**
+  - docs and OpenAPI return 404;
+  - anonymous requests to 5 protected endpoints return 401;
+  - no CORS for a foreign origin;
+  - path traversal is not served.
+- **Access control:**
+  - drivers cannot list users or read rules;
+  - an unknown transaction returns 404.
+- **Uploads (penetration):**
+  - SVG disguised as JPEG → 422;
+  - HTML disguised as PNG → 422;
+  - 16 MB → 413 at the proxy.
+- **Auth:**
+  - refresh without a token → 401;
+  - login rate limit → 429 (19 of 40 attempts);
+  - a forged `X-Forwarded-For` does not appear in the audit log.
+
+### Tests added
+- `test_grant_app_role.py` (3):
+  - a missing role is skipped;
+  - least privilege on every table;
+  - re-applying the grants removes drift.
+  - **Mutation:** making audit_log fully writable → 2 failures.
+- `test_health.py`: production publishes no docs or OpenAPI.
+- `test_security.py`: an empty environment variable does not blank the JWT secret.
+
+### Commands (repeat monthly during the pilot)
+```bash
+docker run --rm --user root fueltrack-api:<tag> sh -c 'pip install -q pip-audit; pip-audit'
+docker run --rm -v "$PWD/web:/web" -w /web node:22-alpine npm audit
+docker run --rm -v "$PWD/mobile:/src:ro" ghcr.io/google/osv-scanner:latest scan source --lockfile=/src/pubspec.lock
+```
+
+### Not verified here (needs GASCO)
+- Deployment on the GASCO VM, the real certificate, and phones reaching the server over the agreed network path.
+- The restore drill on the real server, and the off-VM backup copy.
+- UAT (`docs/UAT_SCRIPTS.md`) and training (`docs/TRAINING.md`) with real users.
+- Real master-data import: needs the real files and approval to handle them.
+- An independent penetration test (recommended, `SECURITY_REVIEW.md` IT-4).

@@ -140,6 +140,11 @@ def test_refresh_tokens_are_random_and_only_hash_stored() -> None:
     assert hash_refresh_token(a) != a and len(hash_refresh_token(a)) == 64
 
 
+def test_empty_env_var_does_not_blank_the_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FUELTRACK_JWT_SECRET", "")
+    assert Settings().jwt_secret == DEV_JWT_SECRET
+
+
 def test_production_requires_real_jwt_secret() -> None:
     with pytest.raises(ValueError, match="JWT_SECRET"):
         Settings(environment="production", jwt_secret=DEV_JWT_SECRET)

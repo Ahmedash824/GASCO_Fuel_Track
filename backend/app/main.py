@@ -22,12 +22,14 @@ def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
 
+    # Interactive API docs are a development aid; production does not publish them.
+    public_docs = settings.environment != "production"
     app = FastAPI(
         title="GASCO FuelTrack API",
         version=__version__,
-        docs_url="/api/docs",
+        docs_url="/api/docs" if public_docs else None,
         redoc_url=None,
-        openapi_url="/api/openapi.json",
+        openapi_url="/api/openapi.json" if public_docs else None,
     )
 
     @app.middleware("http")

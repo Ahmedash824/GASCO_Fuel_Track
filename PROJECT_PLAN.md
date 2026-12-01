@@ -12,8 +12,8 @@ Related: `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`.
 | 2 | Authentication, Authorization & Users | ✅ Complete 2026-12-01, committed `3203265` |
 | 3 | Fleet Master Data | ✅ Complete 2026-12-01, committed `b13fac9` |
 | 4 | Fuel Transactions, Validation & Consumption Engine | ✅ Complete 2026-12-01, committed `44845b4` |
-| 5 | Driver Mobile App & Receipt Capture | ✅ Complete 2026-12-01 (real-device + usability tests pending, see docs/MOBILE_DEVICE_TEST.md), awaiting approval to proceed |
-| 6 | Pilot Release 1: Security Baseline, Deployment & Go-Live | ⏸ |
+| 5 | Driver Mobile App & Receipt Capture | ✅ Complete 2026-12-01, committed `6deda41` (real-device + usability tests pending, see docs/MOBILE_DEVICE_TEST.md) |
+| 6 | Pilot Release 1: Security Baseline, Deployment & Go-Live | 🟡 Engineering complete 2026-12-01 (production stack, security review, backup/restore drill rehearsed locally); **go-live blocked on GASCO IT inputs and UAT** (see docs/SECURITY_REVIEW.md open items) |
 | 7 | OCR-Assisted Extraction | ⏸ |
 | 8 | Management Dashboard & Reports | ⏸ |
 | 9 | Anomaly Detection, Alerts & Notifications | ⏸ |

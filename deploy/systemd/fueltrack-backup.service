@@ -1,0 +1,14 @@
+# Nightly encrypted backup (docs/RUNBOOK.md §5). Install:
+#   sudo cp deploy/systemd/fueltrack-backup.* /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now fueltrack-backup.timer
+[Unit]
+Description=FuelTrack encrypted backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/fueltrack
+Environment=FUELTRACK_BACKUP_KEY_FILE=/etc/fueltrack/backup.key
+Environment=FUELTRACK_BACKUP_DIR=/var/backups/fueltrack
+ExecStart=/opt/fueltrack/deploy/backup.sh

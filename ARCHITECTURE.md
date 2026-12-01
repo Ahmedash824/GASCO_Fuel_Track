@@ -231,3 +231,18 @@ The brief lists a *Desktop Application* (administration) and a *Management Dashb
 | Release | Signed with a release key from git-ignored `android/key.properties`; release builds refuse to fall back to the debug key; HTTPS-only (cleartext allowed in debug builds only) |
 | Build | Gradle heap capped at 2 GB (template default exhausted the 8 GB Docker VM) |
 | New dependencies | Mobile: `camera`, `sqflite`, `path`, `path_provider`, `connectivity_plus` (dev: `sqflite_common_ffi`). Dart SDK floor raised to 3.6 |
+
+### Phase 6 (2026-12-01): Production deployment and security baseline
+
+| Topic | As built |
+|---|---|
+| Production stack | `docker-compose.prod.yml`: db, migrate (one-shot), api (prod image, 2 workers, non-root, read-only root FS, `/tmp` tmpfs), web (nginx `prod.conf`). Only nginx publishes ports; restart policies, memory limits, json-file log rotation 5 × 10 MB |
+| TLS | nginx terminates TLS 1.2/1.3 with the certificate mounted from `deploy/tls/`; port 80 only redirects; HSTS 1 year; session tickets off |
+| Headers | `security-headers-prod.conf` on every location: CSP `default-src 'self'` (styles allow inline for Mantine; images allow `blob:`/`data:`), HSTS, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy; `Cache-Control: no-store` on `/api` |
+| Rate limits | nginx per IP: login 30/min burst 20 (sized for phones sharing one VPN/NAT address), API 20/s burst 40; plus the per-account lockout in the API |
+| Client IP | nginx **sets** `X-Forwarded-For` to `$remote_addr` (dev and prod), so a client cannot forge the IP recorded in the audit log; uvicorn trusts the header because only nginx can reach it |
+| Database roles | Owner role (`POSTGRES_USER`) used only by `migrate`; the API uses `fueltrack_app` (created at volume init by `deploy/db/10-app-role.sh`, grants re-applied after every migration by `scripts/grant_app_role.py`): DML only, audit_log SELECT/INSERT only, no access to `alembic_version`, no CREATE on the schema |
+| API surface | OpenAPI/docs disabled when `FUELTRACK_ENVIRONMENT=production`; `--no-server-header` |
+| Backups | `deploy/backup.sh`: `pg_dump` (custom format) + uploads tar, each streamed through AES-256 (OpenSSL, PBKDF2 200k) to disk, SHA-256 manifest, partial files removed on failure, 30-day retention; nightly systemd timer (`deploy/systemd/`). `deploy/restore.sh` verifies checksums, stops web, restores in one transaction, re-applies grants |
+| Checks | `deploy/checks/security_smoke.py` (29 checks against a deployed system), `deploy/checks/load_smoke.py` (20 concurrent drivers) |
+| Mobile | Release APK takes the server URL at build time. If GASCO uses an internal CA, its certificate must be bundled via `network_security_config` (Android 7+ ignores user CAs); not built until the CA is known |

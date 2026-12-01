@@ -56,3 +56,17 @@ def test_json_log_format_keeps_arabic_and_extras(arabic: str) -> None:
     assert line["msg"] == arabic
     assert line["vehicle"] == "ABC-123"
     assert line["level"] == "INFO"
+
+
+def test_production_publishes_no_api_docs(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("FUELTRACK_ENVIRONMENT", "production")
+    monkeypatch.setenv("FUELTRACK_JWT_SECRET", "p" * 48)
+    get_settings.cache_clear()
+    try:
+        client = TestClient(create_app())
+        assert client.get("/api/docs").status_code == 404
+        assert client.get("/api/openapi.json").status_code == 404
+    finally:
+        get_settings.cache_clear()

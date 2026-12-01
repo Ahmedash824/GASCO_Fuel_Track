@@ -6,6 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DEFAULT_TIMEOUT=120 \
     PIP_RETRIES=10
 WORKDIR /app
+# The base image ships an older pip with known advisories (pip-audit, Phase 6).
+RUN pip install --upgrade "pip>=26.2"
 RUN useradd --create-home --uid 1000 fueltrack \
     && mkdir -p /data/uploads && chown fueltrack:fueltrack /data/uploads
 
@@ -25,6 +27,10 @@ COPY app ./app
 RUN pip install .
 COPY alembic.ini ./
 COPY migrations ./migrations
+# Operational commands: create_admin, grant_app_role (seed_dev refuses to run in production).
+COPY scripts ./scripts
 USER fueltrack
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]
+# Only nginx reaches the API (internal network), and nginx overwrites X-Forwarded-For with
+# the real client address, so trusting the header is safe. Two workers suit the pilot VM.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"]

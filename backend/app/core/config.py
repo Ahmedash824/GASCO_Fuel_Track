@@ -11,7 +11,10 @@ DEV_JWT_SECRET = "dev-only-insecure-jwt-secret-change-me-0000"  # noqa: S105
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="FUELTRACK_", extra="ignore")
+    # env_ignore_empty: "FUELTRACK_JWT_SECRET=" (empty) means "not set", never an empty key.
+    model_config = SettingsConfigDict(
+        env_prefix="FUELTRACK_", extra="ignore", env_ignore_empty=True
+    )
 
     environment: Literal["development", "test", "production"] = "development"
     database_url: PostgresDsn = Field(

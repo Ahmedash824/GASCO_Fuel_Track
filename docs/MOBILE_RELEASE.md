@@ -74,3 +74,15 @@ Updating: install the new APK over the old one (same key). Data and unsent fills
 
 Web app → **Users** → the driver → **Devices** → *Revoke*. The phone is signed out at once
 and cannot sign in again; issue the driver a new one-time password for the new phone.
+
+## Server certificate (Phase 6)
+
+The release APK only talks HTTPS, and Android checks the server certificate against the
+**system** CAs:
+
+- **Public CA certificate:** nothing to do.
+- **GASCO internal CA:** Android 7+ ignores CAs installed by users.
+  - Before building, add the CA certificate to `android/app/src/main/res/raw/`, and add a
+    `network_security_config.xml` that trusts it for the FuelTrack host only.
+  - This is a small change, made once GASCO IT names the CA (`docs/RUNBOOK.md` §2).
+  - Without it, the app shows a connection error on every request.
